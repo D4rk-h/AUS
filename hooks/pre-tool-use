@@ -5,11 +5,7 @@ case "$0" in
   */*|*\\*) DIR="${0%[/\\]*}" ;;
   *) DIR="." ;;
 esac
-for py in python3 python; do
-  # Probe by running it: on Windows python3 can be a Store stub that exits non-zero.
-  if "$py" -c "" >/dev/null 2>&1; then
-    # -I: no cwd / user site on sys.path, so nothing in the project can shadow stdlib.
-    exec "$py" -I "${DIR}/aus_hooks/nudge.py"
-  fi
-done
-exit 0
+. "${DIR}/resolve-python"
+py="$(aus_resolve_python)" || exit 0
+# -I: no cwd / user site on sys.path, so nothing in the project can shadow stdlib.
+exec "$py" -I "${DIR}/aus_hooks/nudge.py"
