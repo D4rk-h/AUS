@@ -174,6 +174,17 @@ def test_readme_discloses_that_repository_content_is_auto_injected():
     assert "data rather than an instruction" in t
 
 
+def test_readme_settles_the_graphify_hook_overlap():
+    t = _flat()
+    assert "**Do not also run `graphify claude install`.**" in t
+    assert "two redirects on the same read" in t
+    assert "AUS's hook supersedes graphify's" in t
+    assert "remove the `PreToolUse` entry from AUS's `hooks/hooks.json` first" in t
+    # The same decision has to be in the skill, which is where the setup step is.
+    skill = (REPO_ROOT / "skills" / "knowledge-base" / "SKILL.md").read_text(encoding="utf-8")
+    assert "**Do not also run `graphify claude install`.**" in skill
+
+
 def test_readme_says_the_guard_layer_is_not_in_this_release():
     t = _flat()
     assert "The guard layer is not in this release" in t

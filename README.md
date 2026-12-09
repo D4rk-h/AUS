@@ -88,6 +88,8 @@ In Claude Code (the only supported target in this release):
 
 then install `aus`, and `superpowers` if you want the development loop. The knowledge-base skill depends on graphify, which you install yourself with `pip install graphifyy` (a plugin cannot pip-install for you). AUS depends on it and never vendors it.
 
+**Do not also run `graphify claude install`.** graphify ships a pre-Glob/Grep nudge of its own, and with `--strict` it stops the first raw file read: the same job as AUS's `PreToolUse` hook. Install both and you get two redirects on the same read, which is noise, and noise is what gets a gate switched off (anti-goal A3). AUS's hook supersedes graphify's here, because it is the one with tests behind it: it fires exactly once per session, exempts the knowledge base's own paths, stays inside the project root, and allows the operation on any unexpected condition. If you would rather keep graphify's, remove the `PreToolUse` entry from AUS's `hooks/hooks.json` first, so only one of the two is active. `graphify claude install` also writes a reminder into `CLAUDE.md`, which is independent of the redirect and harmless.
+
 ## Known limitation: no migration from the original skills
 
 The knowledge-base skill uses English note keys and `F-` for findings. The author's original Spanish skills used `H-` (*hallazgo*). AUS does not migrate an existing Spanish-format `kb/`. The author's `checkpoint-md` and `checkpoint-kb` skills remain installed and untouched, so existing projects keep working on those.
