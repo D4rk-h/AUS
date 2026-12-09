@@ -1,0 +1,27 @@
+{
+  "name": "aus",
+  "owner": {
+    "name": "D4rk-h",
+    "url": "https://github.com/D4rk-h"
+  },
+  "plugins": [
+    {
+      "name": "aus",
+      "description": "Amazinly Useful Skill-set: context economy for software work.",
+      "source": "./",
+      "version": "0.1.0"
+    },
+    {
+      "name": "superpowers",
+      "description": "The development loop AUS builds on: brainstorming, plans, TDD, subagent-driven execution, review.",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/obra/superpowers"
+      },
+      "author": {
+        "name": "Jesse Vincent",
+        "url": "https://github.com/obra"
+      }
+    }
+  ]
+}

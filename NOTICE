@@ -1,0 +1,31 @@
+AUS - Amazinly Useful Skill-set
+Copyright (C) D4rk-h. Licensed under AGPL-3.0 (see LICENSE).
+
+AUS builds on the following upstream projects. Each is credited here and
+co-listed or linked where it applies.
+
+1. superpowers
+   Author: Jesse Vincent (obra)
+   License: MIT
+   Source: https://github.com/obra/superpowers
+   Use: co-listed in .claude-plugin/marketplace.json. The development loop
+   (brainstorming, plans, TDD, subagent-driven execution, review) is his.
+
+2. graphify
+   Author: Safi Shamsi
+   Package: PyPI "graphifyy"
+   Sponsor: https://github.com/sponsors/safishamsi
+   Use: installed as an external dependency by the AUS bootstrap. It is never
+   vendored.
+
+3. ECC (Everything Claude Code)
+   Author: Affaan Mustafa
+   License: MIT
+   Source: https://github.com/affaan-m/ECC
+   Use: prior art for the guard hook and direct inspiration for the eval
+   harness.
+
+4. checkpoint-md and checkpoint-kb
+   Author: D4rk-h
+   Use: AUS's context and knowledge-base layer is a port and generalisation of
+   these two skills.
