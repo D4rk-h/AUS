@@ -214,4 +214,4 @@ def test_readme_snippets_say_where_to_run_them():
     t = _flat()
     assert "Measure it yourself, from the repository root" in t
     assert "the `eval` package is not installed, so it is imported from the working directory" in t
-    assert "Run this from the repository root too" in t
+    assert "Run it from the repository root too, for the same reason" in t

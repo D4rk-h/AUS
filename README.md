@@ -38,7 +38,7 @@ AUS deliberately ships no setting that disables a hook while leaving it register
 
 ## The always-on budget, measured
 
-Only skill descriptions load every session; skill bodies load on demand. This release has 1 skill with 296 characters of description. AUS commits to a cap of 3 skills and a ceiling of 900 characters of description in total, and the test suite fails above either.
+Only skill descriptions load every session; skill bodies load on demand. This release has 1 skill with 296 characters of description. AUS commits to a cap of 3 skills, 300 characters of description each and a ceiling of 900 characters in total, and the test suite fails above any of them. The three numbers are kept consistent by a test: 3 x 300 is exactly the 900 ceiling, so a second skill means shortening the first.
 
 | | skills | description characters |
 |---|---|---|
@@ -65,9 +65,7 @@ python -c "from eval.budget import measure_always_on; print(measure_always_on('s
 
 ## Measuring context economy on your own project
 
-`eval/context_economy.py` compares the characters Claude would read to orient itself without a knowledge base (the project's tracked files) against with one (`kb/00-brief.md`):
-
-Run this from the repository root too, for the same reason:
+`eval/context_economy.py` compares the characters Claude would read to orient itself without a knowledge base (the project's tracked files) against with one (`kb/00-brief.md`). Run it from the repository root too, for the same reason:
 
 ```python
 from eval.context_economy import cold_start_cost
@@ -107,7 +105,7 @@ pip install -r requirements-dev.txt
 bash scripts/run-tests
 ```
 
-Run this from the repository root. It resolves a Python interpreter (`python3` or `python`, whichever the host has), runs `pytest tests -q`, then `bash tests/test_session_start.sh`, and exits non-zero if either fails. `pyproject.toml` anchors pytest to this repository, so `scripts/run-tests`, and pytest runs given paths inside the repository, work from any directory. A bare `pytest` run from elsewhere (your home directory, say) with no path would still adopt that directory's config. The budget tests are a build gate: `.github/workflows/tests.yml` runs `scripts/run-tests` on every push and pull request, so exceeding the skill cap or the description ceiling fails CI rather than passing unnoticed.
+Run these from the repository root: `requirements-dev.txt` is a relative path. `scripts/run-tests` itself works from anywhere, because it changes to the repository root first. It resolves a Python interpreter (`python3` or `python`, whichever the host has), runs `pytest tests -q`, then `bash tests/test_session_start.sh`, and exits non-zero if either fails. `pyproject.toml` anchors pytest to this repository, so `scripts/run-tests`, and pytest runs given paths inside the repository, work from any directory. A bare `pytest` run from elsewhere (your home directory, say) with no path would still adopt that directory's config. The budget tests are a build gate: `.github/workflows/tests.yml` runs `scripts/run-tests` on every push and pull request, so exceeding the skill cap or the description ceiling fails CI rather than passing unnoticed.
 
 ## How this repository is built
 

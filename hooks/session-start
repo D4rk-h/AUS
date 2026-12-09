@@ -69,11 +69,11 @@ while IFS= read -r line || [ -n "$line" ]; do
     # character would make the payload unencodable, costing the whole injection.
     # Walk back over at most three trailing continuation bytes to the lead byte,
     # then drop that sequence only when it is shorter than its lead announces.
-    tail=""
-    while [ "${#tail}" -lt 3 ]; do
+    cont=""
+    while [ "${#cont}" -lt 3 ]; do
       last="${line: -1}"
       case "$last" in
-        [$'\200'-$'\277']) tail="${last}${tail}"; line="${line%?}" ;;
+        [$'\200'-$'\277']) cont="${last}${cont}"; line="${line%?}" ;;
         *) break ;;
       esac
     done
@@ -83,10 +83,10 @@ while IFS= read -r line || [ -n "$line" ]; do
       [$'\340'-$'\357']) need=2 ;;
       [$'\360'-$'\364']) need=3 ;;
     esac
-    if [ "$need" -gt 0 ] && [ "$need" -ne "${#tail}" ]; then
+    if [ "$need" -gt 0 ] && [ "$need" -ne "${#cont}" ]; then
       line="${line%?}"       # incomplete sequence: its lead byte goes too
     else
-      line="${line}${tail}"  # a whole character, or no sequence at all: keep it
+      line="${line}${cont}"  # a whole character, or no sequence at all: keep it
     fi
     cut="bytes"
   fi
