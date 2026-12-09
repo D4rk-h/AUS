@@ -55,18 +55,33 @@ if [ "$omitted" -gt 0 ]; then
   text="${text}"$'\n'"[AUS: brief truncated at ${MAX_LINES} lines, ${omitted} more omitted. kb/00-brief.md holds the rest.]"
 fi
 
+# One source line first: always-on context should say what it is and where it
+# came from. It is part of the text, so it is escaped with the rest.
+text="[AUS: project brief, injected from kb/00-brief.md]"$'\n'"${text}"
+
 # Escape for a JSON string with parameter substitution only: backslash first
 # (so later escapes are not doubled), then quote, newline, CR, tab. The last
 # pass deletes any remaining control character (ESC from pasted terminal
 # colour, form feed, ...): JSON forbids them raw and a bad payload would drop
-# the whole injection.
+# the whole injection. A visible notice is appended when that happens.
+#
+# KNOWN LIMITATION: invalid UTF-8 is not detected or repaired. There is no
+# cheap builtin-only validation, so a brief containing invalid UTF-8 bytes
+# would produce invalid JSON. The brief is written by AUS's own skill, so
+# UTF-8 is the expected case.
 s="$text"
 s="${s//\\/\\\\}"
 s="${s//\"/\\\"}"
 s="${s//$'\n'/\\n}"
 s="${s//$'\r'/\\r}"
 s="${s//$'\t'/\\t}"
-s="${s//[$'\001'-$'\037']/}"
+stripped="${s//[$'\001'-$'\037']/}"
+if [ "$stripped" != "$s" ]; then
+  # Tell the model its text was altered. The newline is written already
+  # JSON-escaped, since escaping is done.
+  stripped="${stripped}"'\n[AUS: control characters were removed from this brief; kb/00-brief.md has the original.]'
+fi
+s="$stripped"
 
 # emit_json absorbs EPIPE: SIGPIPE is ignored so every platform sees the same
 # write error instead of a signal, the message is dropped and the status

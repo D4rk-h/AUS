@@ -106,6 +106,10 @@ want = open(sys.argv[1], "rb").read()
 if want.endswith(b"\n"):
     want = want[:-1]          # the hook joins lines with \n and drops the last
 got = open(sys.argv[2], "rb").read()
+header = b"[AUS: project brief, injected from kb/00-brief.md]\n"
+if not got.startswith(header):
+    sys.exit(1)
+got = got[len(header):]       # one source line precedes the brief
 sys.exit(0 if got == want else 1)
 PY
 }
@@ -116,6 +120,25 @@ case_control_chars_keep_json_valid() {
   run_hook "$CASE" "$CASE/out" "$CASE/err"
   json_context "$CASE/out" > "$CASE/ctx" 2>"$CASE/pyerr" || { echo "bad JSON: $(<"$CASE/pyerr")"; return 1; }
   grep -q 'after' "$CASE/ctx" || { echo "text lost"; return 1; }
+  grep -q 'control characters were removed' "$CASE/ctx" || { echo "no notice that control chars were stripped"; return 1; }
+}
+
+case_clean_brief_has_no_control_notice() {
+  new_case clean
+  printf 'plain text\n' > "$CASE/kb/00-brief.md"
+  run_hook "$CASE" "$CASE/out" "$CASE/err"
+  json_context "$CASE/out" > "$CASE/ctx" 2>"$CASE/pyerr" || { echo "bad JSON"; return 1; }
+  ! grep -q 'control characters' "$CASE/ctx" || { echo "spurious control-char notice"; return 1; }
+}
+
+case_source_header_is_one_line_naming_the_brief() {
+  new_case header
+  printf 'body line\n' > "$CASE/kb/00-brief.md"
+  run_hook "$CASE" "$CASE/out" "$CASE/err"
+  json_context "$CASE/out" > "$CASE/ctx" 2>"$CASE/pyerr" || { echo "bad JSON"; return 1; }
+  local first; IFS= read -r first < "$CASE/ctx"
+  case "$first" in *kb/00-brief.md*) ;; *) echo "first line does not name kb/00-brief.md: $first"; return 1;; esac
+  [ "$first" != "body line" ] || { echo "no header"; return 1; }
 }
 
 case_empty_PATH_still_injects() {
@@ -141,7 +164,8 @@ case_via_run_hook_shim() {
 
 for name in no_brief_emits_nothing brief_is_injected brief_over_cap_is_truncated \
             exact_cap_is_not_truncated non_ascii_and_quotes_survive \
-            control_chars_keep_json_valid empty_PATH_still_injects via_run_hook_shim; do
+            control_chars_keep_json_valid clean_brief_has_no_control_notice \
+            source_header_is_one_line_naming_the_brief empty_PATH_still_injects via_run_hook_shim; do
   detail="$("case_$name" 2>&1)"; rc=$?
   report "$name" "$rc" "$detail"
 done
