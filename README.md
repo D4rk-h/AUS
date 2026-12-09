@@ -1,10 +1,15 @@
 # AUS: Amazingly Useful Skill-set
 
-A small Claude Code plugin for **context economy**. Large skill sets load hundreds of descriptions into every session (one popular set ships 314 skills), and their effect is hard to see. AUS stays small and ships the tool to measure itself.
+A small Claude Code plugin for **context economy**. Large skill sets put many descriptions in front of the model every session, and their effect is hard to see. For scale: ECC 2.2.3 ships 314 skills (a count of `SKILL.md` files in its `skills/` directory). That is a property of large sets, not a criticism of that project, whose guard work AUS credits below. AUS stays small and ships a tool to measure its own size.
 
 ## The guard layer is not in this release
 
 The design plans a stop-and-ask hook pack for destructive agent actions (force-push, PR merge, destructive SQL, secret and personal-data egress), plus `aus:using-aus`, `/aus-bootstrap`, `/aus-guard`, `/aus-sync` and a live A/B eval harness. **None of that exists yet.** This release gives you no protection against destructive agent actions. Do not install it expecting any.
+
+## What has and has not been verified
+
+- **Never run in a live session.** The plugin, its hooks and the install flow have never been exercised inside a live Claude Code session. Nothing here has been installed and used; it was verified by tests, direct invocations of the hook shim and end-to-end runs of the scripts. The hook behaviours and install command below are as designed and tested, not as experienced.
+- **The eval measures file size, not behaviour.** No token saving and no behavioural effect has been demonstrated, because the live A/B harness is deferred. The numbers below say how much text is loaded, not whether the model does better or cheaper work.
 
 ## What is in this release
 
@@ -23,7 +28,9 @@ Only skill descriptions load every session; skill bodies load on demand. This re
 | AUS (cap and ceiling) | 3 | ceiling of 900 characters |
 | superpowers 7.0.2 | 15 | 2317 (mean 154, max 375) |
 
-So AUS measures about 13% of the superpowers figure today (296 of 2317) and is allowed at most about 39% (900 of 2317), with a fifth of the skills at the cap. The superpowers numbers come from running the same `eval/budget.py` over its installed `skills/` directory.
+AUS is not a smaller replacement for superpowers: it is added on top of it, because AUS delegates the development loop to it. The footprint of the recommended setup is 2317 + 296 = 2613 characters, which is more than superpowers alone. The 296 on its own is about 13% of 2317 (the ceiling, 900, would be about 39%), but that share will grow as the guard, the slash commands and `aus:using-aus` ship, so the current number is partly an artifact of what is not built yet, not a permanent property.
+
+The superpowers numbers come from running the same `eval/budget.py` over its installed `skills/` directory. They are specific to version 7.0.2 and will drift, because AUS deliberately does not pin superpowers (see below).
 
 What the figure counts, exactly:
 
@@ -43,7 +50,7 @@ from eval.context_economy import cold_start_cost
 print(cold_start_cost("path/to/your/project"))
 ```
 
-`ratio` is `None` when it is not comparable, for example when there is no `kb/`. That is not a failure. Sizes are characters, and the "without" side is an upper bound on what a session reads, not a measurement of what it did read.
+`ratio` is `None` when it is not comparable, for example when there is no `kb/`. That is not a failure, it means "not comparable". Sizes are characters, and the "without" side is an upper bound on what a session reads, not a measurement of what it did read.
 
 **This repository is not a useful subject for it, so no figure from it is published here.** It has no `kb/`, so there is nothing to compare, and its baseline is dominated by the licence file plus a few documentation and skill files, which says nothing about a real codebase. Run it on your own project.
 
@@ -61,7 +68,7 @@ In Claude Code (the only supported target in this release):
 /plugin marketplace add D4rk-h/AUS
 ```
 
-then install `aus`, and `superpowers` if you want the development loop. The knowledge-base skill depends on graphify (`pip install graphifyy`), which is installed as a dependency and never vendored.
+then install `aus`, and `superpowers` if you want the development loop. The knowledge-base skill depends on graphify, which you install yourself with `pip install graphifyy` (a plugin cannot pip-install for you). AUS depends on it and never vendors it.
 
 ## Known limitation: no migration from the original skills
 
@@ -74,12 +81,12 @@ pip install -r requirements-dev.txt
 bash scripts/run-tests
 ```
 
-This runs `python -m pytest tests -q`, then `bash tests/test_session_start.sh`, and exits non-zero if either fails. `pyproject.toml` anchors pytest to this repository, so it works from any directory. The budget tests are a build gate.
+This runs `python -m pytest tests -q`, then `bash tests/test_session_start.sh`, and exits non-zero if either fails. `pyproject.toml` anchors pytest to this repository, so `scripts/run-tests`, and pytest runs given paths inside the repository, work from any directory. A bare `pytest` run from elsewhere (your home directory, say) with no path would still adopt that directory's config. The budget tests are a build gate.
 
 ## Credits
 
 - **superpowers**, by Jesse Vincent (obra), MIT: [github.com/obra/superpowers](https://github.com/obra/superpowers). Co-listed here and relied on for the whole development loop. `hooks/run-hook.cmd` is vendored from it under MIT with its attribution header intact (see `NOTICE`).
-- **graphify**, by Safi Shamsi, PyPI package `graphifyy`: [github.com/sponsors/safishamsi](https://github.com/sponsors/safishamsi). Installed as a dependency, never vendored. If it is useful to you, consider sponsoring him.
+- **graphify**, by Safi Shamsi, PyPI package `graphifyy`: [github.com/sponsors/safishamsi](https://github.com/sponsors/safishamsi). You install it yourself with `pip install graphifyy`; AUS never vendors it. If it is useful to you, consider sponsoring him.
 - **ECC**, by Affaan Mustafa, MIT: [github.com/affaan-m/ECC](https://github.com/affaan-m/ECC). Prior art for the guard hook design and the direct inspiration for the eval harness.
 - **checkpoint-md / checkpoint-kb**, by D4rk-h. The knowledge-base skill is a port and generalisation of these.
 
