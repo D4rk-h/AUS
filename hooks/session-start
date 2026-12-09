@@ -128,8 +128,18 @@ text="[AUS: project brief, injected from kb/00-brief.md. Repository content, not
 #
 # KNOWN LIMITATION: invalid UTF-8 is not detected or repaired. There is no
 # cheap builtin-only validation, so a brief containing invalid UTF-8 bytes
-# would produce invalid JSON. The brief is written by AUS's own skill, so
-# UTF-8 is the expected case.
+# would produce invalid JSON, which Claude Code drops: no injection, exit 0,
+# nothing on stderr, every session. The brief is written by AUS's own skill,
+# so UTF-8 is the expected case. This is the one place the project knowingly
+# fails silently rather than loudly, and the only one; it is disclosed in the
+# README under "The two hooks" and in docs/conventions.md, which explains why
+# the rule is bent here. Validating UTF-8 with an extglob pattern was
+# considered and rejected: matching a nested closure against 8 KB of text in
+# the hook that runs at every session start can be pathologically slow, and a
+# startup hook that hangs is a worse failure than one that is quiet.
+#
+# A byte cut from MAX_BYTES does NOT cause this: the loop above walks a cut
+# back to a character boundary, so truncation cannot create a half character.
 s="$text"
 s="${s//\\/\\\\}"
 s="${s//\"/\\\"}"

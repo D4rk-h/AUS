@@ -22,6 +22,20 @@ The design plans a stop-and-ask hook pack for destructive agent actions (force-p
 
 **`SessionStart` injects the brief, under two caps.** When `kb/00-brief.md` exists, the hook puts it into the session before your first message. It injects at most **60 lines and at most 8192 bytes** of it, whichever comes first, and stops reading the file there. A brief over either cap arrives truncated with a notice saying which cap it hit; the notice does not say how much was left out, because the hook does not read the rest to find out. The bound is in bytes as well as lines because 60 lines can be one 2 MB line, and because the file is read before any locale is guaranteed to be set up. AUS's own source header and truncation notice are added on top of those 8192 bytes and are a few hundred bytes more.
 
+**That brief is repository content, and it arrives before you say anything.** `kb/` is meant to be committed, and the skill tells you to commit it. So installing AUS means any repository you open can put text of its choosing into your session before your first message, and that text is not always written by the person opening the session. The injected block is prefixed with a header naming its source and saying it is data rather than an instruction; read it that way. It comes from your own working tree by design, which is why this is a disclosure and not a defect, but it is worth knowing before you clone a stranger's repository with AUS installed.
+
+**Known limitation: a brief that is not valid UTF-8 injects nothing.** The hook escapes the brief using shell builtins only, because a `SessionStart` hook can be spawned before `PATH` is usable; that leaves it no cheap way to validate UTF-8. A brief containing invalid UTF-8 bytes therefore produces a payload Claude Code cannot parse, so the injection is dropped — silently, exit 0, with nothing on stderr, every session. The brief is written by AUS's own skill, so UTF-8 is the expected case, but if an existing brief never appears in a session, check its encoding first. Truncation at the byte cap does not cause this: a cut landing inside a multi-byte character is walked back to a character boundary.
+
+**`PreToolUse` denies the first raw read of a session.** When `graphify-out/graph.json` exists, the first `Read`, `Glob` or `Grep` of a session is denied exactly once, with a reason that starts with `[AUS]` and says to run `graphify query` instead. Repeat the original call and it goes through. It never fires on the knowledge base's own paths (`kb/`, `graphify-out/`, `.kb-archive/`, `checkpoint.md`), never on paths outside the project, and it allows the operation whenever anything is unexpected — no graph, a malformed payload, state it cannot write, any error at all.
+
+**How to switch a hook off.** Claude Code has no per-hook toggle, so these are the real options and there is no fourth:
+
+1. **Remove the registration.** Delete the `SessionStart` or `PreToolUse` entry from `hooks/hooks.json` in the installed plugin directory. This is per-machine and editing an installed plugin is not a supported workflow, so a plugin update may put it back.
+2. **Take away what it acts on.** The `SessionStart` hook does nothing without `kb/00-brief.md`; the `PreToolUse` hook does nothing without `graphify-out/graph.json`. Both are per-project and need no plugin surgery.
+3. **Uninstall AUS** with `/plugin`.
+
+AUS deliberately ships no setting that disables a hook while leaving it registered, and this release has no slash command to do it either.
+
 ## The always-on budget, measured
 
 Only skill descriptions load every session; skill bodies load on demand. This release has 1 skill with 296 characters of description. AUS commits to a cap of 3 skills and a ceiling of 900 characters of description in total, and the test suite fails above either.

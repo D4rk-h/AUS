@@ -145,6 +145,18 @@ def test_denial_reason_names_the_command_to_run_instead(graph):
     assert "graphify query" in out["hookSpecificOutput"]["permissionDecisionReason"]
 
 
+def test_denial_reason_identifies_aus_and_points_at_the_off_switch(graph):
+    """The deny is the only thing a user sees from this plugin (spec §11.3, A3)."""
+    out = decide({"session_id": "s1", "tool_name": "Read", "tool_input": {"file_path": "src/app.py"}})
+    reason = out["hookSpecificOutput"]["permissionDecisionReason"]
+    assert reason.startswith("[AUS]")
+    assert "README" in reason
+    # The README section the reason sends the reader to has to exist.
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "## The two hooks" in readme
+    assert "How to switch a hook off" in readme
+
+
 def test_fires_exactly_once_per_session_and_independently_per_session(graph):
     p = {"session_id": "s1", "tool_name": "Read", "tool_input": {"file_path": "src/app.py"}}
     first = decide(p)["hookSpecificOutput"]["permissionDecision"]

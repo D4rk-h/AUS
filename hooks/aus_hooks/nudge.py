@@ -31,11 +31,16 @@ EXEMPT_PATHS = ("kb", "graphify-out", ".kb-archive", "checkpoint.md")
 
 GRAPH_REL = Path("graphify-out") / "graph.json"
 
+# The reason is the only thing a user ever sees from this plugin, so it names the
+# plugin that produced it and where the off-switch is written down. Spec §11.3
+# made the same call for the guard layer: without the name, nothing tells the
+# model or the user which thing to go and read.
 REASON = (
-    "This project has a knowledge graph. Before reading raw files, run "
+    "[AUS] This project has a knowledge graph. Before reading raw files, run "
     '`graphify query "<your question>"` in the shell (add `--budget 1500` to cap the answer) '
     "and read only the files it points to. This is a one-time redirect: "
-    "repeat your original Read/Glob/Grep afterwards if the graph did not answer it."
+    "repeat your original Read/Glob/Grep afterwards if the graph did not answer it. "
+    "To stop this happening at all, see \"The two hooks\" in AUS's README."
 )
 
 

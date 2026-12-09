@@ -147,6 +147,33 @@ def test_readme_states_both_brief_caps_and_they_match_the_hook():
     assert "\nMAX_BYTES=8192\n" in hook
 
 
+def test_readme_names_the_pre_tool_use_hook_and_a_real_off_switch():
+    t = _flat()
+    assert "**`PreToolUse` denies the first raw read of a session.**" in t
+    assert "starts with `[AUS]`" in t
+    assert "How to switch a hook off" in t
+    # Honest options only: no per-hook toggle is invented.
+    assert "Claude Code has no per-hook toggle" in t
+    assert "Delete the `SessionStart` or `PreToolUse` entry from `hooks/hooks.json`" in t
+    assert "Uninstall AUS** with `/plugin`" in t
+    assert "ships no setting that disables a hook while leaving it registered" in t
+
+
+def test_readme_discloses_the_invalid_utf8_brief_silent_failure():
+    t = _flat()
+    assert "Known limitation: a brief that is not valid UTF-8 injects nothing" in t
+    assert "silently, exit 0, with nothing on stderr, every session" in t
+    # The hook still documents it as a known limitation at the point it happens.
+    assert "KNOWN LIMITATION" in _hook_source()
+
+
+def test_readme_discloses_that_repository_content_is_auto_injected():
+    t = _flat()
+    assert "That brief is repository content, and it arrives before you say anything" in t
+    assert "any repository you open can put text of its choosing into your session" in t
+    assert "data rather than an instruction" in t
+
+
 def test_readme_says_the_guard_layer_is_not_in_this_release():
     t = _flat()
     assert "The guard layer is not in this release" in t
