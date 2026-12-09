@@ -1,0 +1,150 @@
+#!/usr/bin/env bash
+# Tests for hooks/session-start. Each case is named and reported on its own.
+# Run from anywhere: bash tests/test_session_start.sh
+#
+# The hook itself may use builtins only; this test runner is free to use
+# mktemp, python and friends.
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+HOOK="$ROOT/hooks/session-start"
+SHIM="$ROOT/hooks/run-hook.cmd"
+
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+
+pass=0
+fail=0
+
+# json_context <file>: print additionalContext (UTF-8) from a hook stdout file,
+# exit 1 if the file is not exactly the Claude Code SessionStart shape.
+json_context() {
+  PYTHONIOENCODING=utf-8 python - "$1" <<'PY'
+import json, sys
+with open(sys.argv[1], "rb") as f:
+    doc = json.loads(f.read().decode("utf-8"))
+assert list(doc) == ["hookSpecificOutput"], list(doc)
+out = doc["hookSpecificOutput"]
+assert list(out) == ["hookEventName", "additionalContext"], list(out)
+assert out["hookEventName"] == "SessionStart"
+sys.stdout.buffer.write(out["additionalContext"].encode("utf-8"))
+PY
+}
+
+# run_hook <project_dir> <stdout_file> <stderr_file>
+run_hook() {
+  CLAUDE_PROJECT_DIR="$1" bash "$HOOK" >"$2" 2>"$3"
+}
+
+report() { # report <name> <rc> [detail]
+  if [ "$2" -eq 0 ]; then
+    printf 'PASS %s\n' "$1"; pass=$((pass + 1))
+  else
+    printf 'FAIL %s%s\n' "$1" "${3:+: $3}"; fail=$((fail + 1))
+  fi
+}
+
+new_case() { # new_case <name>: fresh project dir in $CASE
+  CASE="$WORK/$1"; mkdir -p "$CASE/kb"
+}
+
+case_no_brief_emits_nothing() {
+  CASE="$WORK/no_brief"; mkdir -p "$CASE"
+  run_hook "$CASE" "$CASE/out" "$CASE/err"; local rc=$?
+  [ "$rc" -eq 0 ] || { echo "exit $rc"; return 1; }
+  [ ! -s "$CASE/out" ] || { echo "stdout not empty"; return 1; }
+  [ ! -s "$CASE/err" ] || { echo "stderr not empty"; return 1; }
+}
+
+case_brief_is_injected() {
+  new_case injected
+  printf 'FIRST LINE of the brief\nsecond line\n' > "$CASE/kb/00-brief.md"
+  run_hook "$CASE" "$CASE/out" "$CASE/err"; local rc=$?
+  [ "$rc" -eq 0 ] || { echo "exit $rc"; return 1; }
+  json_context "$CASE/out" > "$CASE/ctx" 2>"$CASE/pyerr" || { echo "bad JSON: $(<"$CASE/pyerr")"; return 1; }
+  grep -qF 'FIRST LINE of the brief' "$CASE/ctx" || { echo "first line missing"; return 1; }
+}
+
+case_brief_over_cap_is_truncated() {
+  new_case cap
+  local i
+  for i in $(seq 1 200); do printf 'brief line %d\n' "$i"; done > "$CASE/kb/00-brief.md"
+  run_hook "$CASE" "$CASE/out" "$CASE/err"; local rc=$?
+  [ "$rc" -eq 0 ] || { echo "exit $rc"; return 1; }
+  json_context "$CASE/out" > "$CASE/ctx" 2>"$CASE/pyerr" || { echo "bad JSON: $(<"$CASE/pyerr")"; return 1; }
+  local brief_lines
+  brief_lines="$(grep -c '^brief line ' "$CASE/ctx")"
+  [ "$brief_lines" -le 60 ] || { echo "$brief_lines brief lines injected (>60)"; return 1; }
+  [ "$brief_lines" -eq 60 ] || { echo "expected exactly 60 brief lines, got $brief_lines"; return 1; }
+  grep -q '^brief line 60$' "$CASE/ctx" || { echo "line 60 missing"; return 1; }
+  ! grep -q '^brief line 61$' "$CASE/ctx" || { echo "line 61 leaked"; return 1; }
+  grep -qi 'truncated' "$CASE/ctx" || { echo "no truncation notice"; return 1; }
+  grep -q '140' "$CASE/ctx" || { echo "notice lacks omitted count 140"; return 1; }
+  grep -qF 'kb/00-brief.md' "$CASE/ctx" || { echo "notice does not name kb/00-brief.md"; return 1; }
+}
+
+case_exact_cap_is_not_truncated() {
+  new_case exactcap
+  local i
+  for i in $(seq 1 60); do printf 'brief line %d\n' "$i"; done > "$CASE/kb/00-brief.md"
+  run_hook "$CASE" "$CASE/out" "$CASE/err"
+  json_context "$CASE/out" > "$CASE/ctx" 2>"$CASE/pyerr" || { echo "bad JSON"; return 1; }
+  grep -q '^brief line 60$' "$CASE/ctx" || { echo "line 60 missing"; return 1; }
+  ! grep -qi 'truncated' "$CASE/ctx" || { echo "spurious truncation notice at exactly 60 lines"; return 1; }
+}
+
+case_non_ascii_and_quotes_survive() {
+  new_case ascii
+  # Spanish accent, a double quote, a backslash, a tab, a % and CRLF endings.
+  printf 'Decisi\xc3\xb3n: la funci\xc3\xb3n acent\xc3\xbaa "bien"\r\nruta C:\\Users\\d4rk\\kb 100%% %%s\r\n\tindentado\r\n' > "$CASE/kb/00-brief.md"
+  run_hook "$CASE" "$CASE/out" "$CASE/err"; local rc=$?
+  [ "$rc" -eq 0 ] || { echo "exit $rc"; return 1; }
+  [ ! -s "$CASE/err" ] || { echo "stderr not empty"; return 1; }
+  json_context "$CASE/out" > "$CASE/ctx" 2>"$CASE/pyerr" || { echo "bad JSON: $(<"$CASE/pyerr")"; return 1; }
+  python - "$CASE/kb/00-brief.md" "$CASE/ctx" <<'PY' || { echo "text not byte-faithful"; return 1; }
+import sys
+want = open(sys.argv[1], "rb").read()
+if want.endswith(b"\n"):
+    want = want[:-1]          # the hook joins lines with \n and drops the last
+got = open(sys.argv[2], "rb").read()
+sys.exit(0 if got == want else 1)
+PY
+}
+
+case_control_chars_keep_json_valid() {
+  new_case ctrl
+  printf 'before \x1b[31mred\x1b[0m after \x0c form feed\n' > "$CASE/kb/00-brief.md"
+  run_hook "$CASE" "$CASE/out" "$CASE/err"
+  json_context "$CASE/out" > "$CASE/ctx" 2>"$CASE/pyerr" || { echo "bad JSON: $(<"$CASE/pyerr")"; return 1; }
+  grep -q 'after' "$CASE/ctx" || { echo "text lost"; return 1; }
+}
+
+case_empty_PATH_still_injects() {
+  new_case emptypath
+  printf 'PATHLESS brief line\n' > "$CASE/kb/00-brief.md"
+  # "$BASH" is absolute: with PATH empty, env could not find "bash" itself.
+  env -i PATH= CLAUDE_PROJECT_DIR="$CASE" "$BASH" "$HOOK" >"$CASE/out" 2>"$CASE/err"; local rc=$?
+  [ "$rc" -eq 0 ] || { echo "exit $rc"; return 1; }
+  [ ! -s "$CASE/err" ] || { echo "stderr not empty: $(<"$CASE/err")"; return 1; }
+  json_context "$CASE/out" > "$CASE/ctx" 2>"$CASE/pyerr" || { echo "bad JSON: $(<"$CASE/pyerr")"; return 1; }
+  grep -qF 'PATHLESS brief line' "$CASE/ctx" || { echo "brief missing"; return 1; }
+}
+
+case_via_run_hook_shim() {
+  new_case shim
+  printf 'SHIM brief line\n' > "$CASE/kb/00-brief.md"
+  CLAUDE_PROJECT_DIR="$CASE" bash "$SHIM" session-start >"$CASE/out" 2>"$CASE/err" </dev/null; local rc=$?
+  [ "$rc" -eq 0 ] || { echo "exit $rc"; return 1; }
+  [ ! -s "$CASE/err" ] || { echo "stderr not empty: $(<"$CASE/err")"; return 1; }
+  json_context "$CASE/out" > "$CASE/ctx" 2>"$CASE/pyerr" || { echo "bad JSON: $(<"$CASE/pyerr")"; return 1; }
+  grep -qF 'SHIM brief line' "$CASE/ctx" || { echo "brief missing"; return 1; }
+}
+
+for name in no_brief_emits_nothing brief_is_injected brief_over_cap_is_truncated \
+            exact_cap_is_not_truncated non_ascii_and_quotes_survive \
+            control_chars_keep_json_valid empty_PATH_still_injects via_run_hook_shim; do
+  detail="$("case_$name" 2>&1)"; rc=$?
+  report "$name" "$rc" "$detail"
+done
+
+printf '%d passed, %d failed\n' "$pass" "$fail"
+[ "$fail" -eq 0 ]

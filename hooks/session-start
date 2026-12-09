@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# AUS SessionStart hook: inject kb/00-brief.md so a new or resumed session
+# starts from the written handover, not from re-reading the chat.
+#
+# Failure modes this script is built around (see superpowers' hooks/session-start,
+# MIT, Jesse Vincent, whose workarounds it follows):
+#
+# * Builtins only. A SessionStart:startup hook can be spawned before PATH is
+#   usable (anthropics/claude-code#43127), so no cat, dirname, sed, command
+#   substitution or pipe appears below: each would fork or need PATH. That is
+#   also why this is bash and not Python.
+# * EPIPE is absorbed. On Windows the harness can close stdout early and Git
+#   Bash reports "printf: write error: Permission denied"; that must not
+#   surface as a startup diagnostic on every session.
+# * printf, not a heredoc: bash 5.3+ hangs on heredocs here
+#   (obra/superpowers#571).
+# * Only the Claude Code shape is emitted. Claude Code reads both
+#   additional_context and hookSpecificOutput without deduplication, so
+#   emitting both would inject twice. AUS targets Claude Code only.
+#
+# No brief means no output, no diagnostic, exit 0: most projects have no kb/.
+# Every path through this script exits 0; a SessionStart hook must never be
+# the reason a session degrades. (So no `set -e`/`set -u`.)
+
+# Where the brief lives, and how much of it is injected. The cap matches the
+# knowledge-base skill's own limit for the brief.
+BRIEF="${CLAUDE_PROJECT_DIR:-.}/kb/00-brief.md"
+MAX_LINES=60
+
+[ -r "$BRIEF" ] || exit 0
+
+# Read at most MAX_LINES lines, then keep counting the rest so the truncation
+# notice can say how many were omitted. The `|| [ -n "$line" ]` keeps a final
+# line that has no trailing newline. read -r keeps backslashes and CRs intact.
+text=""
+kept=0
+omitted=0
+while IFS= read -r line || [ -n "$line" ]; do
+  if [ "$kept" -lt "$MAX_LINES" ]; then
+    if [ "$kept" -eq 0 ]; then
+      text="$line"
+    else
+      text="${text}"$'\n'"${line}"
+    fi
+    kept=$((kept + 1))
+  else
+    omitted=$((omitted + 1))
+  fi
+done < "$BRIEF"
+
+# Nothing readable in it (empty file): say nothing.
+[ "$kept" -gt 0 ] || exit 0
+
+if [ "$omitted" -gt 0 ]; then
+  text="${text}"$'\n'"[AUS: brief truncated at ${MAX_LINES} lines, ${omitted} more omitted. kb/00-brief.md holds the rest.]"
+fi
+
+# Escape for a JSON string with parameter substitution only: backslash first
+# (so later escapes are not doubled), then quote, newline, CR, tab. The last
+# pass deletes any remaining control character (ESC from pasted terminal
+# colour, form feed, ...): JSON forbids them raw and a bad payload would drop
+# the whole injection.
+s="$text"
+s="${s//\\/\\\\}"
+s="${s//\"/\\\"}"
+s="${s//$'\n'/\\n}"
+s="${s//$'\r'/\\r}"
+s="${s//$'\t'/\\t}"
+s="${s//[$'\001'-$'\037']/}"
+
+# emit_json absorbs EPIPE: SIGPIPE is ignored so every platform sees the same
+# write error instead of a signal, the message is dropped and the status
+# ignored. No external command is involved.
+emit_json() {
+  trap '' PIPE
+  # shellcheck disable=SC2059 # every caller passes a literal format string
+  printf "$@" 2>/dev/null || true
+}
+
+emit_json '{"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "%s"}}\n' "$s"
+
+exit 0

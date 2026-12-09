@@ -29,3 +29,11 @@ co-listed or linked where it applies.
    Author: D4rk-h
    Use: AUS's context and knowledge-base layer is a port and generalisation of
    these two skills.
+
+5. superpowers hooks/run-hook.cmd
+   Author: Jesse Vincent (obra)
+   License: MIT
+   Source: https://github.com/obra/superpowers
+   Use: vendored into hooks/run-hook.cmd, the one file AUS copies. The cmd/bash
+   polyglot wrapper that launches hook scripts on Windows and Unix. One header
+   line naming AUS as a downstream user was added; the code is unchanged.
