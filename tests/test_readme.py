@@ -132,6 +132,21 @@ def test_readme_states_the_migration_limitation_r15():
     assert "`checkpoint-md` and `checkpoint-kb` skills remain installed and untouched" in t
 
 
+def _hook_source():
+    return (REPO_ROOT / "hooks" / "session-start").read_text(encoding="utf-8")
+
+
+def test_readme_states_both_brief_caps_and_they_match_the_hook():
+    t = _flat()
+    assert "at most **60 lines and at most 8192 bytes**" in t
+    assert "stops reading the file there" in t
+    assert "does not say how much was left out" in t
+    # The published figures are the ones the hook enforces, not a stale copy.
+    hook = _hook_source()
+    assert "\nMAX_LINES=60\n" in hook
+    assert "\nMAX_BYTES=8192\n" in hook
+
+
 def test_readme_says_the_guard_layer_is_not_in_this_release():
     t = _flat()
     assert "The guard layer is not in this release" in t

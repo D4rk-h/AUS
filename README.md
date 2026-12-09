@@ -18,6 +18,10 @@ The design plans a stop-and-ask hook pack for destructive agent actions (force-p
 - A PreToolUse hook that denies the first raw file read of a session and points to `graphify query` instead.
 - `eval/`: two measurements, described below.
 
+## The two hooks
+
+**`SessionStart` injects the brief, under two caps.** When `kb/00-brief.md` exists, the hook puts it into the session before your first message. It injects at most **60 lines and at most 8192 bytes** of it, whichever comes first, and stops reading the file there. A brief over either cap arrives truncated with a notice saying which cap it hit; the notice does not say how much was left out, because the hook does not read the rest to find out. The bound is in bytes as well as lines because 60 lines can be one 2 MB line, and because the file is read before any locale is guaranteed to be set up. AUS's own source header and truncation notice are added on top of those 8192 bytes and are a few hundred bytes more.
+
 ## The always-on budget, measured
 
 Only skill descriptions load every session; skill bodies load on demand. This release has 1 skill with 296 characters of description. AUS commits to a cap of 3 skills and a ceiling of 900 characters of description in total, and the test suite fails above either.
