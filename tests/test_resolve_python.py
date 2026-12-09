@@ -1,5 +1,6 @@
 """hooks/resolve-python picks an interpreter by path and never executes a candidate (R30)."""
 
+import re
 import shutil
 import subprocess
 
@@ -62,3 +63,29 @@ def test_resolver_never_executes_a_candidate(tmp_path):
 def test_no_interpreter_returns_failure(tmp_path):
     (tmp_path / "empty").mkdir()
     assert resolve(posix(tmp_path / "empty")).returncode == 1
+
+
+@pytest.mark.parametrize("only", ["python3", "python", "python3.exe", "python.exe"])
+def test_either_name_alone_is_enough(tmp_path, only):
+    """A stock Debian or Ubuntu runner has python3 and no python (finding :643).
+
+    scripts/run-tests and tests/test_session_start.sh both go through this
+    resolver instead of naming an interpreter, so the suite runs on a host that
+    has only one of the two names.
+    """
+    d = fake_python(tmp_path / only, only)
+    r = resolve(d)
+    assert r.returncode == 0, f"{only} alone did not resolve"
+    assert r.stdout.strip().endswith(only)
+
+
+def test_the_suite_entry_points_do_not_hardcode_an_interpreter():
+    for rel in ("scripts/run-tests", "tests/test_session_start.sh"):
+        text = (REPO_ROOT / rel).read_text(encoding="utf-8")
+        assert "aus_resolve_python" in text, rel
+        for line in text.splitlines():
+            bare = line.strip()
+            if bare.startswith("#"):
+                continue
+            # An invocation: the name followed by a flag, -c, -m or a `-` script.
+            assert not re.search(r"(?<![-\w\"])python3?(?:\.exe)? -", bare), f"{rel}: {bare}"

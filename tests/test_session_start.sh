@@ -9,6 +9,12 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HOOK="$ROOT/hooks/session-start"
 SHIM="$ROOT/hooks/run-hook.cmd"
 
+# A stock Debian or Ubuntu runner has python3 and no python, so the interpreter
+# is resolved rather than named. hooks/resolve-python prefers python3 off
+# Windows and skips the Store alias stubs on it.
+. "$ROOT/hooks/resolve-python"
+PY="$(aus_resolve_python)" || { echo "no python interpreter on PATH"; exit 1; }
+
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
@@ -18,7 +24,7 @@ fail=0
 # json_context <file>: print additionalContext (UTF-8) from a hook stdout file,
 # exit 1 if the file is not exactly the Claude Code SessionStart shape.
 json_context() {
-  PYTHONIOENCODING=utf-8 python - "$1" <<'PY'
+  PYTHONIOENCODING=utf-8 "$PY" - "$1" <<'PY'
 import json, sys
 with open(sys.argv[1], "rb") as f:
     doc = json.loads(f.read().decode("utf-8"))
@@ -91,7 +97,7 @@ case_long_single_line_is_truncated_at_the_byte_cap() {
   # One line of 20000 bytes: under the 60-line cap, far over the 8192-byte cap.
   # The path goes in as an argument: a /tmp/... path written inside the script
   # would not be translated for a Windows Python.
-  python -c "
+  "$PY" -c "
 import sys
 open(sys.argv[1], 'w', newline='\n').write('x' * 20000 + '\n')
 " "$CASE/kb/00-brief.md"
@@ -115,7 +121,7 @@ case_byte_cut_inside_a_multibyte_character_stays_valid() {
   # payload unencodable and cost the whole injection.
   local off
   for off in 0 1 2 3; do
-    python -c "
+    "$PY" -c "
 import sys
 off = int(sys.argv[1])
 pad = b'a' * (8191 - off)
@@ -134,7 +140,7 @@ case_huge_brief_is_not_read_to_the_end() {
   new_case huge
   # 200,000 lines. Counting the omitted lines used to read all of them, which
   # cost seconds of synchronous startup for 1 KB of injected text.
-  python -c "
+  "$PY" -c "
 import sys
 with open(sys.argv[1], 'w', newline='\n') as f:
     f.writelines('brief line %d\n' % i for i in range(200000))
@@ -171,7 +177,7 @@ case_non_ascii_and_quotes_survive() {
   [ "$rc" -eq 0 ] || { echo "exit $rc"; return 1; }
   [ ! -s "$CASE/err" ] || { echo "stderr not empty"; return 1; }
   json_context "$CASE/out" > "$CASE/ctx" 2>"$CASE/pyerr" || { echo "bad JSON: $(<"$CASE/pyerr")"; return 1; }
-  python - "$CASE/kb/00-brief.md" "$CASE/ctx" <<'PY' || { echo "text not byte-faithful"; return 1; }
+  "$PY" - "$CASE/kb/00-brief.md" "$CASE/ctx" <<'PY' || { echo "text not byte-faithful"; return 1; }
 import sys
 want = open(sys.argv[1], "rb").read()
 if want.endswith(b"\n"):

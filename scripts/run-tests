@@ -1,7 +1,15 @@
 #!/usr/bin/env bash
 # Run the whole suite: pytest, then the shell cases. Non-zero if either fails.
 cd "$(dirname "$0")/.." || exit 1
+
+# Resolve the interpreter instead of calling `python`: a stock Debian or Ubuntu
+# runner has only python3, and on Windows a bare python3 can be a Microsoft Store
+# App Execution Alias stub. hooks/resolve-python picks one BY PATH, prefers
+# python3 off Windows, and never executes a candidate to test it.
+. hooks/resolve-python
+PY="$(aus_resolve_python)" || { echo "run-tests: no python interpreter on PATH" >&2; exit 1; }
+
 status=0
-python -m pytest tests -q || status=1
+"$PY" -m pytest tests -q || status=1
 bash tests/test_session_start.sh || status=1
 exit $status

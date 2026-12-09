@@ -1,0 +1,20 @@
+name: tests
+
+# The README calls the budget tests a build gate. This is the build.
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      # Runs pytest and the shell cases, and exits non-zero if either fails.
+      # The runner has python3 and no python, which is why the script and the
+      # shell suite resolve an interpreter instead of naming one.
+      - run: bash scripts/run-tests
