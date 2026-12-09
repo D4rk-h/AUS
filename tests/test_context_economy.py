@@ -1,3 +1,4 @@
+import re
 import subprocess
 
 import pytest
@@ -75,19 +76,81 @@ def test_ratio_is_reported_and_below_one_for_a_realistic_project(project_with_kb
     assert r.ratio == r.with_kb_chars / r.without_kb_chars
 
 
-def test_bare_project_reports_zero_rather_than_dividing_by_zero(tmp_path):
+def test_bare_project_is_not_comparable_rather_than_dividing_by_zero(tmp_path):
     r = cold_start_cost(tmp_path)
-    assert (r.with_kb_chars, r.without_kb_chars, r.ratio) == (0, 0, 0.0)
+    assert (r.with_kb_chars, r.without_kb_chars, r.ratio) == (0, 0, None)
+    assert r.kb_present is False
 
 
 def test_kb_without_a_brief_is_malformed_and_raises_naming_the_path(tmp_path):
     _write(tmp_path / "kb" / "history.md", "h" * 10)
-    with pytest.raises(ValueError, match="kb"):
+    with pytest.raises(ValueError, match=re.escape(str(tmp_path / "kb"))):
         cold_start_cost(tmp_path)
 
 
-def test_bare_project_still_returns_zero_when_no_kb_dir(tmp_path):
-    assert cold_start_cost(tmp_path).ratio == 0.0
+def test_ratio_is_never_zero_and_none_marks_each_incomparable_case(tmp_path_factory):
+    # 1. bare project
+    bare = tmp_path_factory.mktemp("bare")
+    # 2. no kb/, real source
+    nokb = tmp_path_factory.mktemp("nokb")
+    _write(nokb / "a.py", "a" * 50)
+    # 3. kb/ with an empty brief and no notes, real source
+    emptybrief = tmp_path_factory.mktemp("emptybrief")
+    _write(emptybrief / "kb" / "00-brief.md", "")
+    _write(emptybrief / "a.py", "a" * 50)
+    # 4. kb/ with no checkpoint and no source
+    nosrc = tmp_path_factory.mktemp("nosrc")
+    _write(nosrc / "kb" / "00-brief.md", "b" * 20)
+    reports = [cold_start_cost(p) for p in (bare, nokb, emptybrief, nosrc)]
+    assert [r.ratio for r in reports] == [None] * 4
+    assert [r.kb_present for r in reports] == [False, False, True, True]
+
+
+def test_non_utf8_brief_or_checkpoint_raises_instead_of_counting_zero(tmp_path):
+    _write(tmp_path / "kb" / "00-brief.md", "b")
+    (tmp_path / "kb" / "00-brief.md").write_bytes(b"\xff\xfe\x80")
+    with pytest.raises(ValueError, match=re.escape(str(tmp_path / "kb" / "00-brief.md"))):
+        cold_start_cost(tmp_path)
+    other = tmp_path / "other"
+    (other).mkdir()
+    (other / "checkpoint.md").write_bytes(b"\xff\xfe\x80")
+    with pytest.raises(ValueError, match="checkpoint.md"):
+        cold_start_cost(other)
+
+
+def test_skipped_files_are_counted_not_silent(tmp_path):
+    _write(tmp_path / "kb" / "00-brief.md", "b" * 5)
+    (tmp_path / "kb" / "bad.md").write_bytes(b"\xff\xfe\x80")
+    _write(tmp_path / "a.py", "a" * 9)
+    (tmp_path / "logo.png").write_bytes(b"\x89PNG\x00\xff")
+    r = cold_start_cost(tmp_path)
+    assert (r.with_kb_skipped, r.without_kb_skipped) == (1, 1)
+
+
+def test_top_contributors_are_reported_largest_first(tmp_path):
+    for i, n in enumerate([10, 70, 30, 50, 20, 60, 40]):
+        _write(tmp_path / f"f{i}.txt", "x" * n)
+    top = cold_start_cost(tmp_path).without_kb_top
+    assert top == [("f1.txt", 70), ("f5.txt", 60), ("f3.txt", 50), ("f6.txt", 40), ("f2.txt", 30)]
+
+
+def test_git_timeout_falls_back_to_walk_with_a_distinct_marker(tmp_path, monkeypatch):
+    _write(tmp_path / "a.py", "a" * 12)
+
+    def hang(*a, **k):
+        assert k["stdin"] is subprocess.DEVNULL and k["timeout"] > 0
+        raise subprocess.TimeoutExpired(a[0], k["timeout"])
+
+    monkeypatch.setattr(ce.subprocess, "run", hang)
+    r = cold_start_cost(tmp_path)
+    assert (r.without_kb_chars, r.without_kb_source) == (12, "walk-git-abandoned")
+
+
+def test_empty_git_index_falls_back_to_walk(tmp_path):
+    _git(tmp_path, "init", "-q")
+    _write(tmp_path / "a.py", "a" * 12)  # untracked
+    r = cold_start_cost(tmp_path)
+    assert (r.without_kb_chars, r.without_kb_source) == (12, "walk-git-empty")
 
 
 def test_walk_excludes_generated_directories(tmp_path):
@@ -129,3 +192,5 @@ def test_docstring_admits_query_output_is_excluded_and_understates():
     assert "excludes the text ``graphify query`` itself prints" in doc
     assert "understates the with-knowledge-base side" in doc
     assert "characters, not tokens" in doc
+    assert "task 3's always-on skill-description cost" in doc
+    assert "0.0 is never returned" in doc
