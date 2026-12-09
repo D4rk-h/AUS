@@ -1,11 +1,8 @@
-import json
 import re
 
-from conftest import BASELINE_PATH, README_PATH, REPO_ROOT, SKILLS_DIR
+from conftest import README_PATH, REPO_ROOT, SKILLS_DIR, baseline
 from eval.budget import measure_always_on
 from eval.context_economy import cold_start_cost
-
-SKILL_CAP = 3  # spec G1; same value test_budget.py gates on
 
 
 def _text():
@@ -19,13 +16,13 @@ def _flat():
 
 def test_readme_quotes_the_measured_budget():
     r = measure_always_on(SKILLS_DIR)
-    ceiling = json.loads(BASELINE_PATH.read_text(encoding="utf-8"))["ceiling_description_chars"]
+    ceiling = baseline()["ceiling_description_chars"]
     t = _flat()
     assert f"{r.skill_count} skill" in t
     assert f"{r.total_description_chars} characters" in t
     assert f"ceiling of {ceiling} characters" in t
     assert "character" in t.lower()
-    assert f"cap of {SKILL_CAP} skills" in t
+    assert f"cap of {baseline()['cap_skills']} skills" in t
 
 
 def test_readme_never_calls_the_proxy_tokens():

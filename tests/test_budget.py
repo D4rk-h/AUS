@@ -1,15 +1,14 @@
-import json
-
 import pytest
 
-from conftest import BASELINE_PATH, SKILLS_DIR
+from conftest import SKILLS_DIR, baseline
 from eval.budget import BudgetReport, measure_always_on
 
-SKILL_CAP = 3  # spec G1, anti-goal A1
+# Every cap lives in eval/baseline.json (spec G1, anti-goal A1). Nothing here
+# keeps its own copy: three test files used to, and one of them disagreed.
 
 
 def _ceiling():
-    return json.loads(BASELINE_PATH.read_text(encoding="utf-8"))["ceiling_description_chars"]
+    return baseline()["ceiling_description_chars"]
 
 
 def _skill(root, name, frontmatter_body):
@@ -19,7 +18,24 @@ def _skill(root, name, frontmatter_body):
 
 
 def test_skill_count_within_cap():
-    assert measure_always_on(SKILLS_DIR).skill_count <= SKILL_CAP
+    assert measure_always_on(SKILLS_DIR).skill_count <= baseline()["cap_skills"]
+
+
+def test_the_caps_cannot_contradict_the_ceiling():
+    """3 skills at a 400-character cap pass per-skill and bust the 900 ceiling.
+
+    That is what shipped: test_skills.py had its own DESCRIPTION_CAP = 400 while
+    the ceiling here was 900. This assertion makes the combination impossible
+    rather than merely unlikely.
+    """
+    b = baseline()
+    assert b["cap_skills"] * b["cap_per_skill_chars"] <= b["ceiling_description_chars"]
+
+
+def test_the_published_measurement_is_the_live_one():
+    """So the figure the README quotes cannot go stale in the baseline."""
+    live = measure_always_on(SKILLS_DIR).total_description_chars
+    assert baseline()["measured_description_chars"] == live
 
 
 def test_total_description_chars_within_ceiling():
@@ -33,10 +49,12 @@ def test_report_accounts_for_every_skill():
     assert sum(r.per_skill.values()) == r.total_description_chars
 
 
-def test_baseline_records_a_ceiling_and_an_informational_measurement():
-    base = json.loads(BASELINE_PATH.read_text(encoding="utf-8"))
+def test_baseline_records_every_cap_in_one_place():
+    base = baseline()
     assert base["ceiling_description_chars"] == 900
-    assert isinstance(base["measured_description_chars"], int)  # informational, never gated
+    assert base["cap_skills"] == 3
+    assert base["cap_per_skill_chars"] == 300
+    assert isinstance(base["measured_description_chars"], int)
     assert "characters" in base["note"] and "token" not in base["note"].lower()
 
 

@@ -1,5 +1,7 @@
 {
+  "cap_skills": 3,
+  "cap_per_skill_chars": 300,
   "ceiling_description_chars": 900,
   "measured_description_chars": 296,
-  "note": "The ceiling is the budget for the full three-skill set, in characters, and tests fail above it. The measurement is informational: it records the current total for the README to quote and does not gate anything."
+  "note": "The always-on budget, in characters, and the tests fail above any of these. cap_skills times cap_per_skill_chars must not exceed ceiling_description_chars, and a test asserts it: that is what keeps the three numbers from contradicting each other. 3 x 300 = 900 is exactly the ceiling, so the shipped description (296) has 4 characters of headroom and a second skill means shortening it. measured_description_chars is the live total the README quotes, and a test fails when the two drift apart."
 }

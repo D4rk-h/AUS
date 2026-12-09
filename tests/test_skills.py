@@ -2,10 +2,12 @@ import re
 
 import pytest
 
-from conftest import SKILLS_DIR
+from conftest import SKILLS_DIR, baseline
 from eval.frontmatter import parse_frontmatter
 
-DESCRIPTION_CAP = 400  # per-skill always-on budget (AUS ships three skills)
+# The per-skill cap comes from eval/baseline.json, where it is reconciled with
+# the ceiling: this file used to carry its own 400, which three skills over
+# would have taken past the 900-character ceiling while still passing here.
 
 
 def _skill_files():
@@ -19,10 +21,16 @@ def test_frontmatter_name_matches_directory():
         assert parse_frontmatter(path)["name"] == path.parent.name
 
 
+def test_every_description_is_within_the_per_skill_cap():
+    cap = baseline()["cap_per_skill_chars"]
+    for path in _skill_files():
+        assert 0 < len(parse_frontmatter(path)["description"]) <= cap, path
+
+
 def test_description_is_a_real_trigger_within_the_cap():
     fm = parse_frontmatter(SKILLS_DIR / "knowledge-base" / "SKILL.md")
     desc = fm["description"]
-    assert 0 < len(desc) <= DESCRIPTION_CAP
+    assert 0 < len(desc) <= baseline()["cap_per_skill_chars"]
     for trigger in ("session", "compact", "/clear", "knowledge base", "tokens"):
         assert trigger in desc.lower()
 
