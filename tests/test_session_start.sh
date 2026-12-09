@@ -130,8 +130,8 @@ case_hook_files_are_executable_in_index() {
   # hooks.json runs run-hook.cmd directly, so git must record mode 100755.
   # Every other case runs scripts via "bash", which cannot see the mode.
   local m
-  m="$(git -C "$ROOT" ls-files -s hooks/run-hook.cmd hooks/session-start)" || { echo "git failed"; return 1; }
-  [ "$(printf '%s\n' "$m" | grep -c '^100755 ')" -eq 2 ] || { echo "not 100755: $m"; return 1; }
+  m="$(git -C "$ROOT" ls-files -s hooks/run-hook.cmd hooks/session-start hooks/pre-tool-use)" || { echo "git failed"; return 1; }
+  [ "$(printf '%s\n' "$m" | grep -c '^100755 ')" -eq 3 ] || { echo "not 100755: $m"; return 1; }
   git -C "$ROOT" ls-files -s hooks/hooks.json | grep -q '^100644 ' || { echo "hooks.json must be 100644"; return 1; }
 }
 

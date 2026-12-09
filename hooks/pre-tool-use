@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# PreToolUse: deny the first raw read of a session when a graph exists.
+# Mid-session PATH is reliable, so Python is fine here (unlike session-start).
+case "$0" in
+  */*|*\*) DIR="${0%[/\]*}" ;;
+  *) DIR="." ;;
+esac
+for py in python3 python; do
+  # Probe by running it: on Windows python3 can be a Store stub that exits non-zero.
+  if "$py" -c "" >/dev/null 2>&1; then
+    # -I: no cwd / user site on sys.path, so nothing in the project can shadow stdlib.
+    exec "$py" -I "${DIR}/aus_hooks/nudge.py"
+  fi
+done
+exit 0
