@@ -1,6 +1,12 @@
-"""One tiny JSON file per session recording that the nudge already fired."""
+"""One tiny JSON file per session recording that the nudge already fired.
+
+Minimum Python is 3.7 (`from __future__ import annotations`).
+"""
+
+from __future__ import annotations
 
 import json
+import os
 import re
 import tempfile
 from pathlib import Path
@@ -22,8 +28,19 @@ def has_fired(session_id: str) -> bool:
         return False
 
 
-def mark_fired(session_id: str) -> None:
-    """Record the firing. Raises OSError when state cannot be written; callers must allow then."""
+def mark_fired(session_id: str) -> bool:
+    """Atomically claim the one firing. True only for the single caller that created the file.
+
+    Parallel tool calls run their hooks concurrently, so check-then-write would let
+    every one of them fire. O_EXCL succeeds for exactly one creator; the rest get
+    False. Raises OSError when state cannot be written; callers must allow then.
+    """
     path = state_path(session_id)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"fired": True}), encoding="utf-8")
+    try:
+        fd = os.open(str(path), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    except FileExistsError:
+        return False
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(json.dumps({"fired": True}))
+    return True

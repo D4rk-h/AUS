@@ -56,13 +56,13 @@ def test_never_fires_on_the_knowledge_base_itself(path, graph):  # Review Focus 
 
 def test_exempts_absolute_and_dotted_kb_paths_and_search_roots(graph):
     root = graph.parent.parent
-    for tool_input in (
-        {"file_path": str(root / "kb" / "00-brief.md")},
-        {"file_path": "./kb/00-brief.md"},
-        {"path": "graphify-out"},
-        {"pattern": "kb/**/*.md"},
+    for tool, tool_input in (
+        ("Read", {"file_path": str(root / "kb" / "00-brief.md")}),
+        ("Read", {"file_path": "./kb/00-brief.md"}),
+        ("Grep", {"pattern": "x", "path": "graphify-out"}),
+        ("Glob", {"pattern": "kb/**/*.md"}),
     ):
-        assert should_nudge("Grep", tool_input, graph, already_fired=False) is False
+        assert should_nudge(tool, tool_input, graph, already_fired=False) is False
 
 
 def test_does_not_exempt_lookalike_directories(graph):
@@ -157,3 +157,75 @@ def test_wrapper_end_to_end_denies_then_allows(graph):
     a, b = run(), run()
     assert json.loads(a.stdout)["hookSpecificOutput"]["permissionDecision"] == "deny"
     assert b.stdout.strip() == ""  # allow is silence, never an explicit approval
+
+
+# --- R31: false fires on the knowledge base -------------------------------------------------
+@pytest.mark.parametrize("tool,tool_input", [
+    ("Read", {"file_path": "src/../kb/00-brief.md"}),      # ".." traversal into kb
+    ("Grep", {"pattern": "x", "glob": "kb/**"}),           # Grep glob filter
+    ("Read", {"file_path": "KB/00-brief.md"}),             # Windows is case-insensitive
+    ("Read", {"file_path": "Graphify-Out/graph.json"}),
+])
+def test_r31_false_fires_are_exempt(tool, tool_input, graph):
+    assert should_nudge(tool, tool_input, graph, already_fired=False) is False
+
+
+def test_r31_grep_regex_pattern_is_not_a_path(graph):
+    assert should_nudge("Grep", {"pattern": "kb/foo"}, graph, already_fired=False) is True
+
+
+# --- R32: project-root containment ---------------------------------------------------------
+@pytest.mark.parametrize("raw", ["../outside.txt", "src/../../outside.txt"])
+def test_r32_relative_paths_leaving_the_root_do_not_fire(raw, graph):
+    assert should_nudge("Read", {"file_path": raw}, graph, already_fired=False) is False
+
+
+def test_r32_absolute_path_outside_root_does_not_fire(graph, tmp_path_factory):
+    other = tmp_path_factory.mktemp("elsewhere") / "notes.md"
+    assert should_nudge("Read", {"file_path": str(other)}, graph, already_fired=False) is False
+
+
+def test_r32_absolute_path_inside_root_still_fires(graph):
+    inside = graph.parent.parent / "src" / "app.py"
+    assert should_nudge("Read", {"file_path": str(inside)}, graph, already_fired=False) is True
+
+
+# --- Important 1: the claim is atomic ------------------------------------------------------
+def test_mark_fired_has_exactly_one_winner(graph):
+    assert sessionstate.mark_fired("race") is True
+    assert sessionstate.mark_fired("race") is False
+    assert sessionstate.has_fired("race") is True
+
+
+def test_racing_threads_produce_exactly_one_winner(graph):
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        results = list(pool.map(lambda _: sessionstate.mark_fired("threads"), range(64)))
+    assert results.count(True) == 1
+
+
+def test_parallel_first_reads_yield_a_single_denial(graph):
+    from concurrent.futures import ThreadPoolExecutor
+    p = {"session_id": "batch", "tool_name": "Read", "tool_input": {"file_path": "src/app.py"}}
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        decisions = [o["hookSpecificOutput"]["permissionDecision"]
+                     for o in pool.map(lambda _: decide(p), range(32))]
+    assert decisions.count("deny") == 1
+
+
+# --- Important 2: old interpreters ---------------------------------------------------------
+@pytest.mark.parametrize("module", HOOK_MODULES, ids=lambda m: m.name)
+def test_modules_defer_annotation_evaluation(module):
+    tree = ast.parse(module.read_text(encoding="utf-8"))
+    if not tree.body:
+        return  # empty __init__.py
+    assert any(isinstance(n, ast.ImportFrom) and n.module == "__future__"
+               and any(a.name == "annotations" for a in n.names) for n in tree.body),         "annotations must be deferred so `X | None` does not need Python 3.10 (minimum is 3.7)"
+
+
+# --- R33: UTF-8 stdin -----------------------------------------------------------------------
+def test_read_payload_decodes_utf8_regardless_of_the_locale_codepage():
+    import io
+    raw = '{"cwd": "C:/Users/Andrés/proyecto"}'.encode("utf-8")
+    stream = io.TextIOWrapper(io.BytesIO(raw), encoding="cp1252")  # what a Windows pipe gives
+    assert hookio.read_payload(stream) == {"cwd": "C:/Users/Andrés/proyecto"}

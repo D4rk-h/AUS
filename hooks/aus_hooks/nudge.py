@@ -1,8 +1,13 @@
-"""Deny the first raw read of a session and point at `graphify query` instead."""
+"""Deny the first raw read of a session and point at `graphify query` instead.
+
+Minimum Python is 3.7 (`from __future__ import annotations`).
+"""
+
+from __future__ import annotations
 
 import os
 import sys
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 if __name__ == "__main__":
     # python -I drops the script directory from sys.path; restore only the hooks dir.
@@ -22,15 +27,34 @@ REASON = (
 )
 
 
-def _is_exempt(raw: str, root: Path) -> bool:
+def _classify(raw: str, root: Path) -> str:
+    """'exempt' (kb/ or graphify-out/), 'outside' (not under the project root) or 'inside'."""
     p = raw.replace("\\", "/")
-    # A glob pattern or path rooted in an exempt directory.
-    try:
-        rel = Path(raw).resolve().relative_to(root.resolve()).as_posix() if os.path.isabs(raw) else p
-    except (OSError, ValueError):
-        rel = p
-    parts = [s for s in PurePosixPath(rel).parts if s not in (".", "")]
-    return bool(parts) and parts[0] in EXEMPT_DIRS
+    if os.path.isabs(p) or os.path.isabs(raw):
+        full = os.path.normpath(raw)
+        try:
+            rel = os.path.relpath(full, str(root))
+        except ValueError:  # different drive on Windows
+            return "outside"
+    else:
+        rel = os.path.normpath(p)  # resolves "src/../kb" to "kb"
+    rel = rel.replace("\\", "/")
+    if os.path.normcase(rel) == "..":
+        return "outside"
+    parts = [s for s in rel.split("/") if s not in ("", ".")]
+    if parts and parts[0] == "..":
+        return "outside"
+    if parts and parts[0].casefold() in EXEMPT_DIRS:
+        return "exempt"
+    return "inside"
+
+
+# Which tool_input keys hold a path (or a path glob). Grep's `pattern` is a regex, not a path.
+PATH_KEYS = {
+    "Read": ("file_path",),
+    "Glob": ("pattern", "path"),
+    "Grep": ("path", "glob"),
+}
 
 
 def should_nudge(tool_name: str, tool_input: dict, graph_path: Path | None, already_fired: bool) -> bool:
@@ -38,10 +62,10 @@ def should_nudge(tool_name: str, tool_input: dict, graph_path: Path | None, alre
         return False
     if not isinstance(tool_input, dict):
         return False
-    root = graph_path.parent.parent
-    for key in ("file_path", "path", "pattern"):
+    root = Path(graph_path).parent.parent
+    for key in PATH_KEYS[tool_name]:
         value = tool_input.get(key)
-        if isinstance(value, str) and value and _is_exempt(value, root):
+        if isinstance(value, str) and value and _classify(value, root) != "inside":
             return False
     return True
 
@@ -66,8 +90,11 @@ def decide(payload: dict) -> dict:
             return _allow()
         if not should_nudge(tool_name, tool_input, _find_graph(payload), sessionstate.has_fired(session_id)):
             return _allow()
-        # Record first: if state cannot be saved the nudge would repeat forever, so allow instead.
-        sessionstate.mark_fired(session_id)
+        # Claim atomically BEFORE denying: only the one caller that wins the claim denies, so
+        # parallel Reads cannot all fire. If state cannot be saved, OSError lands in the except
+        # below and we allow, rather than repeating the nudge forever.
+        if not sessionstate.mark_fired(session_id):
+            return _allow()
         return hookio._output("deny", REASON)
     except Exception:  # a crashing hook is worse than a silent one
         return _allow()
