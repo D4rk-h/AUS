@@ -103,6 +103,14 @@ bash scripts/run-tests
 
 Run this from the repository root. It resolves a Python interpreter (`python3` or `python`, whichever the host has), runs `pytest tests -q`, then `bash tests/test_session_start.sh`, and exits non-zero if either fails. `pyproject.toml` anchors pytest to this repository, so `scripts/run-tests`, and pytest runs given paths inside the repository, work from any directory. A bare `pytest` run from elsewhere (your home directory, say) with no path would still adopt that directory's config. The budget tests are a build gate: `.github/workflows/tests.yml` runs `scripts/run-tests` on every push and pull request, so exceeding the skill cap or the description ceiling fails CI rather than passing unnoticed.
 
+## How this repository is built
+
+`docs/conventions.md` states the rules the code is held to: hooks fail open and
+silent, evals and the build fail loud, where the line between them is and the one
+place it is deliberately bent, where the constants live, and the standing rule
+that a test which would still pass after the behaviour is removed is decoration.
+Read it before changing a hook.
+
 ## Credits
 
 - **superpowers**, by Jesse Vincent (obra), MIT: [github.com/obra/superpowers](https://github.com/obra/superpowers). Co-listed here and relied on for the whole development loop. `hooks/run-hook.cmd` is vendored from it under MIT with its attribution header intact (see `NOTICE`).

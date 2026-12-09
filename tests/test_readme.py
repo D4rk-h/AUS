@@ -186,3 +186,24 @@ def test_readme_says_the_guard_layer_is_not_in_this_release():
     t = _flat()
     assert "The guard layer is not in this release" in t
     assert "no protection against destructive agent actions" in t
+
+
+def test_readme_links_the_conventions_document_and_it_covers_the_rules():
+    assert "docs/conventions.md" in _flat()
+    doc = (REPO_ROOT / "docs" / "conventions.md").read_text(encoding="utf-8")
+    prose = re.sub(r"\s+", " ", doc)  # the pinned phrases survive line wrapping
+    for heading in ("## Hooks fail open and silent", "## Evals and the build fail loud",
+                    "## Where the line is", "## Where constants live",
+                    "## The one shared exempt set", "## The standing test rule"):
+        assert heading in doc, heading
+    # The fail-open/fail-loud boundary, stated as a rule rather than hinted at.
+    assert "allows the operation and exits 0" in prose
+    assert "raises, with the path in the message" in prose
+    # The one deliberate exception, named, with its compensating control.
+    assert "The one place the rule is deliberately bent:" in prose
+    assert "disclosed in the README" in prose
+    # Where the numbers live, both homes.
+    assert "`eval/baseline.json`" in prose and "`tests/conftest.py`" in prose
+    # The standing test rule, in the form it has to be applied in.
+    assert "the test is decoration" in prose
+    assert "delete the sentence, run the test, watch it fail" in prose
