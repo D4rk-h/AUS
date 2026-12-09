@@ -32,7 +32,10 @@ If you lack information, climb this escalation ladder and stop as soon as you ha
 4. a specific section of `checkpoint.md`
 5. **one** precise question to the user. Never the chat.
 
-The only exception is **ingestion**: if the user supplies a chat or transcript in order to resume, read it once (in chunks if it is huge), distil it into `checkpoint.md` and `kb/`, record "Ingested: <source>, <date>" in `kb/history.md`, and do not open it again.
+There are exactly **two exceptions**, and they are both one-shot:
+
+1. **Ingestion.** If the user supplies a chat or transcript in order to resume, read it once (in chunks if it is huge), distil it into `checkpoint.md` and `kb/`, record "Ingested: <source>, <date>" in `kb/history.md`, and do not open it again.
+2. **Bootstrap, when there is no checkpoint yet.** Creating the first `checkpoint.md` means synthesising the context from the conversation up to that point (start-of-turn step 3 below): the task may have hours of chat behind it before this skill was ever activated, and there is nowhere else for that context to come from. Do it once, write it down, and from then on the checkpoint is the source and the chat is not. This is not licence to reread the chat on later turns, which is what the rule above forbids.
 
 ## The cold-start test
 
@@ -49,7 +52,9 @@ If any answer is "no", fill the gap before moving on. Run the same test on `kb/0
 
 ## Format of `checkpoint.md`
 
-A single file, in the user's language. If it does not exist, create it with this structure:
+A single file, with the prose in the user's language. **The structural headings (`## How to resume`, `## Goal`, `## Done` and the rest) and the metadata keys (`Status:`, `Turn started:`, `Last checkpoint:`, and `IN PROGRESS` / `CLOSED` as values) stay in English whatever language the prose is in.** The sync below greps `^## How to resume` literally and the drift check reads `Status: IN PROGRESS` literally, so translating either makes the sync report STALE on every turn and the "stop here if SYNCED" step never fires. Translate the content, not the skeleton.
+
+If it does not exist, create it with this structure:
 
 ```markdown
 # Checkpoint — <short task title>
@@ -172,6 +177,8 @@ Current index: R-001 <title>; D-001 <title>; F-001 <title> ...
 
 ## Setup (once)
 
+0. **Every shell block in this skill assumes a POSIX shell, and that is a requirement, not a preference.** The sync's sha check, the duplicate-ID check, the broken-link check, the secret scan and the staleness check are pipelines over `sed`, `sha256sum`, `grep`, `wc` and `find`. On Windows, run them in Git Bash (which Git for Windows installs); they will not run in PowerShell as written. No PowerShell translation is given on purpose: an untested second copy of five pipelines would be a second thing to get wrong, and the only command here with a PowerShell form given inline is reading the clock, because it is one call and is needed every turn.
+
 1. `command -v graphify`. If missing, ask permission to install it: `uv tool install graphifyy` or `pip install graphifyy`, then `graphify install` (the package has two "y"s; the command is `graphify`). Run `graphify --help` and `graphify query --help` and **adapt the commands in this skill to what your version supports**.
 2. Create `kb/` with the structure above and `kb/.graphifyignore`. If the project already uses graphify for its code, leave that alone: the base lives in its own graph (`kb/`) and notes link to code by path.
 3. **Initial bootstrap**: if `checkpoint.md` exists, generate `kb/` from it (not from the chat). If it does not, create it first (the one time you read the chat) and derive `kb/` from it.
@@ -184,7 +191,7 @@ Current index: R-001 <title>; D-001 <title>; F-001 <title> ...
      If `kb/` exists: at session start, after compaction or /clear, do NOT reread the chat or transcripts. Read `kb/00-brief.md`, run `graphify query`, and open only the notes it returns. When closing each work turn, also sync `kb/` with `checkpoint.md` and update the graph.
      ```
    - Blocking transcript reads in `.claude/settings.json`: `{"permissions": {"deny": ["Read(~/.claude/projects/**)"]}}` (it does not cover reads through the shell).
-   - If the project has no graphify configured, `graphify claude install` (adds a reminder to `CLAUDE.md` and a pre-Glob/Grep hook that nudges toward the graph; remove with `graphify claude uninstall`). If your version supports `--strict`, it blocks the first raw file read.
+   - **Do not also run `graphify claude install`.** It adds a pre-Glob/Grep nudge of its own, and with `--strict` it stops the first raw file read: the same job AUS already does, so running both means two redirects on the same read. Two nudges on one read is noise, and noise is what gets the whole arrangement switched off. AUS's own redirect fires once per session, exempts `kb/`, `graphify-out/`, `.kb-archive/` and `checkpoint.md`, and allows the operation whenever anything is unexpected. If you would rather have graphify's, remove the `PreToolUse` entry from AUS's `hooks/hooks.json` first, so only one of the two is active. Either way, `graphify claude install` also writes a reminder into `CLAUDE.md`, which is independent of the redirect and does no harm; `graphify claude uninstall` removes both.
    - Whether to version `kb/` and `graphify-out/` (they are the handover, so usually yes) or add them to `.gitignore`. The same goes for `checkpoint.md`; to continue in a new chat the user only needs to say "Read checkpoint.md and continue".
 
 ## Protocol
@@ -193,7 +200,7 @@ Current index: R-001 <title>; D-001 <title>; F-001 <title> ...
 
 1. If `kb/00-brief.md` exists, follow **Resuming** below instead of reading the whole checkpoint: read the brief and query the graph, never the chat. Read `checkpoint.md` by section only, or in full if the base is stale.
 2. Otherwise, if `checkpoint.md` exists, read it **in full**.
-3. If neither exists, create `checkpoint.md` now, **synthesising all relevant context from the conversation up to this point**, not just the current turn: the task may have hours of chat behind it before this skill is activated.
+3. If neither exists, create `checkpoint.md` now, **synthesising all relevant context from the conversation up to this point**, not just the current turn: the task may have hours of chat behind it before this skill is activated. This is the bootstrap exception to the golden rule above, and it applies only while there is no checkpoint.
 4. If it says `Status: IN PROGRESS`, the previous turn **was not closed** (interruption or abrupt end). Reconcile first: check the real state and correct *Done / In progress / Pending* and any context that has gone stale. Mark as unverified whatever you cannot check.
 5. Read the clock: `date +%s` (PowerShell: `[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()`).
 6. In **a single edit** write `Status: IN PROGRESS`, `Turn started` and `Last checkpoint` with the current time, and this turn's plan in *In progress* / *Pending*. That way, even if you are interrupted ten seconds in, the file already knows what you meant to do.
@@ -251,7 +258,8 @@ Order: **(1)** full update of `checkpoint.md` → **(2)** `Status: CLOSED` → *
    ls kb/*/ | grep -oE '^[RDF]-[0-9]+' | sort | uniq -d                  # duplicate IDs: nothing
    grep -rhoE '\[\[[RDF]-[0-9]+\]\]' kb | tr -d '[]' | sort -u | while read id; do
      ls kb/*/"$id"-*.md >/dev/null 2>&1 || echo "broken link: $id"; done  # broken: nothing
-   grep -rnEi '(api[_-]?key|secret|token|passw(or)?d)[[:space:]]*[:=][[:space:]]*[^[:space:]]{8,}|sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{30,}' kb   # secret scan: nothing
+   # Secret scan over BOTH committed surfaces, kb/ and checkpoint.md: nothing.
+   grep -rnEi '(api[_-]?key|secret|token|passw(or)?d)[[:space:]]*[:=][[:space:]]*[^[:space:]]{8,}|sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{30,}' kb checkpoint.md
    ```
 5. **Update the graph only if an atomic note changed** (`R-`, `D-`, `F-`, `files`, `glossary`, `history`): invoke the `graphify` skill with `./kb --update`, which re-extracts only the changed files (SHA256 cache). If the turn only moved Done / In progress / Pending, rewriting the brief is enough: it is read directly, not through the graph. Do not paste graphify's output into the chat.
    - If graphify fails or is missing, do not block the close. Set `graph: stale` in the brief and retry at the start of the next session.
@@ -282,7 +290,7 @@ If the checkpoint is replaced by a different task, **do not delete** the old bas
 
 ## Limits (be clear with the user if asked)
 
-- **Nothing forces compliance.** This is a protocol, not a mechanism: you can forget it, especially in very long tasks, and the optional graphify hook only nudges toward the graph before Glob/Grep. The `deny` rule does not cover shell reads. Once compaction dilutes this skill, the `CLAUDE.md` block in Setup step 5 is what brings back both the checkpoint discipline and the knowledge-base clause, so offer it even when you keep only `checkpoint.md` and no `kb/` (without editing anything unasked).
+- **Nothing forces compliance.** This is a protocol, not a mechanism: you can forget it, especially in very long tasks, and the optional graphify hook only nudges toward the graph before Glob/Grep. A pre-read redirect, graphify's or AUS's, covers one read per session and nothing after it. The `deny` rule does not cover shell reads. Once compaction dilutes this skill, the `CLAUDE.md` block in Setup step 5 is what brings back both the checkpoint discipline and the knowledge-base clause, so offer it even when you keep only `checkpoint.md` and no `kb/` (without editing anything unasked).
 - **Synthesis quality depends on you.** The cold-start test and checking against the repository are the defence against vague or outdated summaries.
 - **Interruptions**: when the user presses Esc you get no chance to write. This is mitigated by the plan saved at the start and detected at the next turn through `Status: IN PROGRESS`.
 - **The cadence is approximate**: you can only look at the clock between tool calls, and a long tool call delays the next check.

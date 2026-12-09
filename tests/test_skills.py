@@ -116,6 +116,60 @@ def test_no_skill_claims_a_hook_enforces_it():
         assert not _HOOK_CLAIM.search(path.read_text(encoding="utf-8").lower()), path
 
 
+def test_the_chat_rule_names_the_bootstrap_as_an_exception_not_a_contradiction():
+    """The golden rule forbade the chat; step 3 told the model to synthesise from it."""
+    body = _kb_body()
+    rule = body[body.index("## Golden rule"):body.index("## The cold-start test")]
+    assert "exactly **two exceptions**" in rule
+    assert "**Ingestion.**" in rule
+    assert "**Bootstrap, when there is no checkpoint yet.**" in rule
+    assert "start-of-turn step 3 below" in rule
+    assert "not licence to reread the chat on later turns" in rule
+    # And the step itself points back at the exception rather than standing alone.
+    step = body[body.index("3. If neither exists, create `checkpoint.md` now"):]
+    step = step[:step.index("\n4. ")]
+    assert "bootstrap exception to the golden rule" in step
+    assert "only while there is no checkpoint" in step
+
+
+def test_the_secret_scan_covers_both_committed_surfaces():
+    """Constraint C8 names kb/ AND checkpoint.md, and the skill says to commit both."""
+    body = _kb_body()
+    scan = next(line for line in body.splitlines() if "ghp_[A-Za-z0-9]{30,}" in line)
+    assert scan.rstrip().endswith(" kb checkpoint.md"), scan
+
+
+def test_the_structural_headings_are_pinned_to_english():
+    body = _kb_body()
+    assert "the prose in the user's language" in body
+    assert "stay in English whatever language the prose is in" in body
+    # Named with the reason, because the reason is what makes it non-negotiable.
+    assert "greps `^## How to resume` literally" in body
+    assert "reads `Status: IN PROGRESS` literally" in body
+    assert "report STALE on every turn" in body
+
+
+def test_the_shell_blocks_declare_the_shell_they_need():
+    """C6 says Windows/PowerShell is primary; these pipelines are POSIX-only."""
+    body = _kb_body()
+    assert "assumes a POSIX shell, and that is a requirement" in body
+    assert "Git Bash" in body
+    assert "will not run in PowerShell as written" in body
+    # Stated once, so it cannot drift into several half-answers.
+    assert body.count("assumes a POSIX shell") == 1
+
+
+def test_the_graphify_hook_overlap_is_settled_in_the_skill():
+    """AUS's redirect supersedes graphify's; running both is two nudges on one read."""
+    body = _kb_body()
+    assert "**Do not also run `graphify claude install`.**" in body
+    assert "two redirects on the same read" in body
+    assert "`--strict`" in body
+    # The reader is told what AUS's redirect does, and how to prefer graphify's.
+    assert "fires once per session" in body
+    assert "remove the `PreToolUse` entry from AUS's `hooks/hooks.json`" in body
+
+
 def test_knowledge_base_admits_nothing_forces_compliance():
     body = _kb_body().lower()
     assert "nothing forces you to follow this" in body
