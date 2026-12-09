@@ -75,6 +75,9 @@ s="${s//\"/\\\"}"
 s="${s//$'\n'/\\n}"
 s="${s//$'\r'/\\r}"
 s="${s//$'\t'/\\t}"
+# LC_COLLATE=C: bash < 5.0 (macOS ships 3.2) orders [a-b] ranges by collation,
+# not ASCII, in a UTF-8 locale, which could delete more than control chars.
+LC_COLLATE=C
 stripped="${s//[$'\001'-$'\037']/}"
 if [ "$stripped" != "$s" ]; then
   # Tell the model its text was altered. The newline is written already

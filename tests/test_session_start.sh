@@ -120,7 +120,23 @@ case_control_chars_keep_json_valid() {
   run_hook "$CASE" "$CASE/out" "$CASE/err"
   json_context "$CASE/out" > "$CASE/ctx" 2>"$CASE/pyerr" || { echo "bad JSON: $(<"$CASE/pyerr")"; return 1; }
   grep -q 'after' "$CASE/ctx" || { echo "text lost"; return 1; }
-  grep -q 'control characters were removed' "$CASE/ctx" || { echo "no notice that control chars were stripped"; return 1; }
+  # The notice must be its own line of the decoded text: pins the escaped-
+  # newline glue (a wrong glue such as \\n would still contain the words).
+  grep -q '^\[AUS: control characters were removed' "$CASE/ctx" || { echo "notice is not its own line"; return 1; }
+  grep -q '^before .*after' "$CASE/ctx" || { echo "brief line altered beyond stripping"; return 1; }
+}
+
+case_hook_files_are_executable_in_index() {
+  # hooks.json runs run-hook.cmd directly, so git must record mode 100755.
+  # Every other case runs scripts via "bash", which cannot see the mode.
+  local m
+  m="$(git -C "$ROOT" ls-files -s hooks/run-hook.cmd hooks/session-start)" || { echo "git failed"; return 1; }
+  [ "$(printf '%s\n' "$m" | grep -c '^100755 ')" -eq 2 ] || { echo "not 100755: $m"; return 1; }
+  git -C "$ROOT" ls-files -s hooks/hooks.json | grep -q '^100644 ' || { echo "hooks.json must be 100644"; return 1; }
+}
+
+case_matcher_excludes_resume() {
+  grep -q '"matcher": "startup|clear|compact"' "$ROOT/hooks/hooks.json" || { echo "matcher is not startup|clear|compact"; return 1; }
 }
 
 case_clean_brief_has_no_control_notice() {
@@ -165,7 +181,8 @@ case_via_run_hook_shim() {
 for name in no_brief_emits_nothing brief_is_injected brief_over_cap_is_truncated \
             exact_cap_is_not_truncated non_ascii_and_quotes_survive \
             control_chars_keep_json_valid clean_brief_has_no_control_notice \
-            source_header_is_one_line_naming_the_brief empty_PATH_still_injects via_run_hook_shim; do
+            source_header_is_one_line_naming_the_brief hook_files_are_executable_in_index \
+            matcher_excludes_resume empty_PATH_still_injects via_run_hook_shim; do
   detail="$("case_$name" 2>&1)"; rc=$?
   report "$name" "$rc" "$detail"
 done
