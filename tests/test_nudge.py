@@ -54,6 +54,47 @@ def test_never_fires_on_the_knowledge_base_itself(path, graph):  # Review Focus 
     assert should_nudge("Read", {"file_path": path}, graph, already_fired=False) is False
 
 
+# --- One shared exempt set --------------------------------------------------------------
+# The skill's own protocol reads these, and the graph does not contain them, so a
+# deny would redirect the model to an index that cannot answer it.
+@pytest.mark.parametrize("path", [
+    "checkpoint.md",                             # Resuming step 4 and step 7 open this
+    "./checkpoint.md",
+    "Checkpoint.md",                             # Windows is case-insensitive
+    ".kb-archive/old-2026/kb/00-brief.md",       # task-switching moves the base here
+    ".kb-archive",
+    "kb/.graphifyignore",                        # lives inside kb/, so kb/ covers it
+])
+def test_the_skills_own_protocol_paths_are_exempt(path, graph):
+    assert should_nudge("Read", {"file_path": path}, graph, already_fired=False) is False
+
+
+def test_a_root_level_graphifyignore_is_not_exempt(graph):
+    """Not one of the four knowledge-base paths: the skill puts .graphifyignore in kb/.
+
+    Pinned deliberately, so widening the exempt set to arbitrary dotfiles is a
+    decision someone has to make rather than something that drifts in.
+    """
+    assert should_nudge("Read", {"file_path": ".graphifyignore"}, graph, already_fired=False) is True
+
+
+def test_the_two_copies_of_the_exempt_set_agree():
+    """nudge.py and eval/context_economy.py duplicate the literal; they must match.
+
+    A single shared module would have to be importable from both hooks/ (only on
+    sys.path through the hook wrapper) and eval/ (importable on its own, as the
+    README tells users to import it), so the literal is duplicated with a comment
+    in each naming the other, and this test is the thing that keeps them equal.
+    """
+    from eval.context_economy import KB_PATHS
+
+    assert set(nudge.EXEMPT_PATHS) == KB_PATHS == {"kb", "graphify-out", ".kb-archive", "checkpoint.md"}
+    for module, other in ((nudge, "eval/context_economy.py"),
+                          (__import__("eval.context_economy", fromlist=["x"]), "hooks/aus_hooks/nudge.py")):
+        source = Path(module.__file__).read_text(encoding="utf-8")
+        assert other in source, f"{module.__file__} does not name its duplicate {other}"
+
+
 def test_exempts_absolute_and_dotted_kb_paths_and_search_roots(graph):
     root = graph.parent.parent
     for tool, tool_input in (

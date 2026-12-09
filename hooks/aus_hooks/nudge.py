@@ -16,7 +16,19 @@ if __name__ == "__main__":
 from aus_hooks import hookio, sessionstate  # noqa: E402
 
 NUDGED_TOOLS = ("Read", "Glob", "Grep")
-EXEMPT_DIRS = ("kb", "graphify-out")
+
+# The knowledge base's own paths, which the nudge must never redirect: the graph
+# does not contain them (the brief is in .graphifyignore, checkpoint.md and
+# .kb-archive/ are outside kb/ entirely), so denying a read of one points the
+# model at an index that cannot answer it. These are top-level names in the
+# project: directories and, for checkpoint.md, a file.
+#
+# DUPLICATED LITERAL: the same set is `KB_PATHS` in eval/context_economy.py.
+# hooks/ is importable only through the hook wrapper's sys.path handling while
+# eval/ must stay importable on its own, so neither can import the other without
+# breaking a documented entry point. tests/test_nudge.py asserts the two agree.
+EXEMPT_PATHS = ("kb", "graphify-out", ".kb-archive", "checkpoint.md")
+
 GRAPH_REL = Path("graphify-out") / "graph.json"
 
 REASON = (
@@ -28,7 +40,7 @@ REASON = (
 
 
 def _classify(raw: str, root: Path) -> str:
-    """'exempt' (kb/ or graphify-out/), 'outside' (not under the project root) or 'inside'."""
+    """'exempt' (an EXEMPT_PATHS path), 'outside' (not under the project root) or 'inside'."""
     p = raw.replace("\\", "/")
     if os.path.isabs(p) or os.path.isabs(raw):
         full = os.path.normpath(raw)
@@ -44,7 +56,7 @@ def _classify(raw: str, root: Path) -> str:
     parts = [s for s in rel.split("/") if s not in ("", ".")]
     if parts and parts[0] == "..":
         return "outside"
-    if parts and parts[0].casefold() in EXEMPT_DIRS:
+    if parts and parts[0].casefold() in EXEMPT_PATHS:
         return "exempt"
     return "inside"
 

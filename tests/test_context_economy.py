@@ -1,3 +1,4 @@
+import os
 import re
 import subprocess
 
@@ -151,6 +152,62 @@ def test_empty_git_index_falls_back_to_walk(tmp_path):
     _write(tmp_path / "a.py", "a" * 12)  # untracked
     r = cold_start_cost(tmp_path)
     assert (r.without_kb_chars, r.without_kb_source) == (12, "walk-git-empty")
+
+
+def _link_dir(link, target):
+    """Make `link` a directory link to `target`, or skip if the host forbids it."""
+    try:
+        os.symlink(str(target), str(link), target_is_directory=True)
+        return
+    except (OSError, NotImplementedError, AttributeError):
+        pass
+    if os.name != "nt":
+        pytest.skip("cannot create a directory symlink here")
+    # Windows symlinks need a privilege; a junction does not.
+    r = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)],
+                       capture_output=True, text=True)
+    if r.returncode != 0 or not os.path.isdir(str(link)):
+        pytest.skip("cannot create a directory link here")
+
+
+def test_a_symlink_cycle_terminates_instead_of_looping_forever(tmp_path):
+    _write(tmp_path / "src" / "a.py", "a" * 10)
+    _link_dir(tmp_path / "src" / "loop", tmp_path)
+    # Without the visited set this never returns; the timeout is the assertion.
+    files = ce._walk_files(tmp_path)
+    assert [p.name for p in files] == ["a.py"]
+    assert cold_start_cost(tmp_path).without_kb_chars == 10
+
+
+def test_a_symlink_to_a_sibling_is_still_followed_once(tmp_path):
+    _write(tmp_path / "src" / "a.py", "a" * 10)
+    _write(tmp_path / "other" / "b.py", "b" * 5)
+    _link_dir(tmp_path / "src" / "to_other", tmp_path / "other")
+    total = cold_start_cost(tmp_path).without_kb_chars
+    assert total in (15, 20)  # 20 if b.py is reached through both paths, 15 if once
+    assert total != 10, "the linked directory was skipped entirely"
+
+
+def test_kb_paths_are_excluded_at_the_top_level_only_in_the_walk(tmp_path):
+    # Top-level kb/ and graphify-out/ are the knowledge base and are excluded.
+    _write(tmp_path / "kb" / "00-brief.md", "b" * 40)
+    _write(tmp_path / "graphify-out" / "graph.json", "g" * 400)
+    # A directory called kb deep in a source tree is the user's own code.
+    _write(tmp_path / "src" / "kb" / "store.txt", "s" * 7)
+    _write(tmp_path / "src" / "graphify-out" / "x.txt", "x" * 3)
+    r = cold_start_cost(tmp_path)
+    assert (r.without_kb_chars, r.without_kb_source) == (10, "walk")
+
+
+def test_git_and_walk_exclude_kb_paths_at_the_same_depth(tmp_path):
+    """The two listings disagreed: git excluded top level, the walk any depth."""
+    _write(tmp_path / "src" / "kb" / "store.txt", "s" * 7)
+    _write(tmp_path / "kb" / "00-brief.md", "b" * 40)
+    walked = cold_start_cost(tmp_path).without_kb_chars
+    _git(tmp_path, "init", "-q")
+    _git(tmp_path, "add", "src", "kb")
+    tracked = cold_start_cost(tmp_path)
+    assert (tracked.without_kb_source, tracked.without_kb_chars) == ("git", walked) == ("git", 7)
 
 
 def test_walk_excludes_generated_directories(tmp_path):

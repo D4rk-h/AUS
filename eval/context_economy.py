@@ -24,7 +24,8 @@ WITHOUT the knowledge base (``without_kb_chars``) counts exactly:
   * the whole of ``checkpoint.md`` when it exists in the project root, and nothing else; or
   * otherwise every tracked UTF-8 TEXT file (not only source code: lockfiles, JSON, docs,
     SVG and tracked generated output all count; nothing is classified as "source"),
-    excluding ``kb/``, ``graphify-out/`` and ``.kb-archive/``. Binary or non-UTF-8 files
+    excluding the knowledge base's own top-level paths (``KB_PATHS``: ``kb/``,
+    ``graphify-out/``, ``.kb-archive/`` and ``checkpoint.md``). Binary or non-UTF-8 files
     are skipped and counted in ``without_kb_skipped``. ``without_kb_top`` lists the five
     biggest contributors so a reader can see what dominates the number.
 ``without_kb_source`` records how the files were found:
@@ -32,8 +33,10 @@ WITHOUT the knowledge base (``without_kb_chars``) counts exactly:
   * ``"git"``: ``git ls-files`` in a project that is the top level of a git repository.
   * ``"walk"``: directory walk; not a repository, or ``project`` is a subdirectory of a
     larger repository. The walk skips dot-directories, ``node_modules``, ``__pycache__``,
-    ``venv``, ``dist``, ``build``, ``target``, ``out`` and ``coverage`` and does not read
-    ``.gitignore``, so it can overcount.
+    ``venv``, ``dist``, ``build``, ``target``, ``out`` and ``coverage`` at any depth, and
+    ``KB_PATHS`` at the top level only (the same depth the git listing excludes them at).
+    It does not read ``.gitignore``, so it can overcount. Directories are visited once by
+    resolved path, so a symlink pointing back at an ancestor ends that branch.
   * ``"walk-git-abandoned"``: git was present but timed out, could not run, or failed;
     the walk was used instead.
   * ``"walk-git-empty"``: git listed no tracked files (e.g. fresh repo), walk used.
@@ -60,8 +63,24 @@ NOTES_OPENED = 3
 TOP_CONTRIBUTORS = 5
 GIT_TIMEOUT_SECONDS = 20
 BRIEF = "00-brief.md"
-_KB_DIRS = {"kb", "graphify-out", ".kb-archive"}
-_SKIP_DIRS = _KB_DIRS | {
+
+# The knowledge base's own paths, excluded from the without-knowledge-base side
+# because they are the thing being compared against, not ordinary project
+# content. Matched at the TOP LEVEL of the project only: all four are
+# project-root conventions of the knowledge-base skill, so a directory named
+# `kb` deep inside somebody's source tree is their code and belongs in the
+# baseline. ``_git_files`` and ``_walk_files`` both apply it that way.
+#
+# DUPLICATED LITERAL: the same set is `EXEMPT_PATHS` in hooks/aus_hooks/nudge.py.
+# hooks/ is importable only through the hook wrapper's sys.path handling while
+# this module must stay importable on its own, so neither can import the other
+# without breaking a documented entry point. tests/test_nudge.py asserts the two
+# agree.
+KB_PATHS = {"kb", "graphify-out", ".kb-archive", "checkpoint.md"}
+
+# Generated trees, skipped at ANY depth: node_modules and __pycache__ nest, so a
+# top-level-only rule would overcount them by orders of magnitude.
+_GENERATED_DIRS = {
     "node_modules", "__pycache__", "venv", "dist", "build", "target", "out", "coverage",
 }
 
@@ -137,19 +156,34 @@ def _git_files(project: Path) -> tuple[list[Path] | None, str]:
     status, listing = _git(project, "-c", "core.quotepath=off", "ls-files", "-z")
     if status != "ok":
         return None, "walk-git-abandoned"
-    files = [project / n for n in listing.split("\0") if n and n.split("/")[0] not in _KB_DIRS]
+    files = [project / n for n in listing.split("\0") if n and n.split("/")[0] not in KB_PATHS]
     if not files:
         return None, "walk-git-empty"
     return files, "git"
 
 
 def _walk_files(project: Path) -> list[Path]:
-    out, stack = [], [project]
+    """Every file under ``project``, minus dot-directories and generated trees.
+
+    Each directory is visited once, keyed by its resolved path, so a symlink that
+    points back at an ancestor ends the branch instead of looping forever.
+    """
+    out: list[Path] = []
+    seen = {project.resolve()}
+    stack = [(project, True)]  # (directory, is the project's top level)
     while stack:
-        for p in stack.pop().iterdir():
+        directory, top = stack.pop()
+        for p in sorted(directory.iterdir()):
             if p.is_dir():
-                if not p.name.startswith(".") and p.name not in _SKIP_DIRS:
-                    stack.append(p)
+                if p.name.startswith(".") or p.name in _GENERATED_DIRS:
+                    continue
+                if top and p.name in KB_PATHS:
+                    continue
+                real = p.resolve()
+                if real in seen:
+                    continue
+                seen.add(real)
+                stack.append((p, False))
             elif p.is_file():
                 out.append(p)
     return out
