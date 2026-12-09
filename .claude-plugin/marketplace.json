@@ -7,7 +7,7 @@
   "plugins": [
     {
       "name": "aus",
-      "description": "Amazinly Useful Skill-set: context economy for software work.",
+      "description": "Amazingly Useful Skill-set: context economy for software work.",
       "source": "./",
       "version": "0.1.0"
     },
