@@ -1,5 +1,8 @@
+import subprocess
+
 import pytest
 
+import eval.context_economy as ce
 from eval.context_economy import CostReport, cold_start_cost
 
 
@@ -75,3 +78,54 @@ def test_ratio_is_reported_and_below_one_for_a_realistic_project(project_with_kb
 def test_bare_project_reports_zero_rather_than_dividing_by_zero(tmp_path):
     r = cold_start_cost(tmp_path)
     assert (r.with_kb_chars, r.without_kb_chars, r.ratio) == (0, 0, 0.0)
+
+
+def test_kb_without_a_brief_is_malformed_and_raises_naming_the_path(tmp_path):
+    _write(tmp_path / "kb" / "history.md", "h" * 10)
+    with pytest.raises(ValueError, match="kb"):
+        cold_start_cost(tmp_path)
+
+
+def test_bare_project_still_returns_zero_when_no_kb_dir(tmp_path):
+    assert cold_start_cost(tmp_path).ratio == 0.0
+
+
+def test_walk_excludes_generated_directories(tmp_path):
+    _write(tmp_path / "src" / "a.py", "a" * 10)
+    for d in ("dist", "build", "target", "out", "coverage"):
+        _write(tmp_path / d / "gen.js", "g" * 500)
+    r = cold_start_cost(tmp_path)
+    assert (r.without_kb_chars, r.without_kb_source) == (10, "walk")
+
+
+def _git(path, *args):
+    subprocess.run(["git", "-C", str(path), *args], check=True, capture_output=True)
+
+
+def test_git_repo_counts_only_tracked_files_and_reports_git(tmp_path):
+    _git(tmp_path, "init", "-q")
+    _write(tmp_path / "src" / "a.py", "a" * 10)
+    _write(tmp_path / "kb" / "00-brief.md", "b" * 5)
+    _write(tmp_path / "dist" / "gen.js", "g" * 500)  # untracked
+    _write(tmp_path / "tracked_build" / "x.txt", "x" * 7)  # tracked, not in walk skip list
+    _git(tmp_path, "add", "src", "kb", "tracked_build")
+    r = cold_start_cost(tmp_path)
+    assert (r.without_kb_chars, r.without_kb_source) == (17, "git")
+
+
+def test_subdirectory_of_a_repo_falls_back_to_walk(tmp_path):
+    _git(tmp_path, "init", "-q")
+    sub = tmp_path / "proj"
+    _write(sub / "a.py", "a" * 10)
+    assert cold_start_cost(sub).without_kb_source == "walk"
+
+
+def test_source_label_for_checkpoint(project_with_checkpoint_only):
+    assert cold_start_cost(project_with_checkpoint_only).without_kb_source == "checkpoint"
+
+
+def test_docstring_admits_query_output_is_excluded_and_understates():
+    doc = " ".join((ce.__doc__ or "").split()).lower()
+    assert "excludes the text ``graphify query`` itself prints" in doc
+    assert "understates the with-knowledge-base side" in doc
+    assert "characters, not tokens" in doc
