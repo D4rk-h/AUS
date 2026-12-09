@@ -1,0 +1,5 @@
+{
+  "ceiling_description_chars": 900,
+  "measured_description_chars": 296,
+  "note": "The ceiling is the budget for the full three-skill set, in characters, and tests fail above it. The measurement is informational: it records the current total for the README to quote and does not gate anything."
+}

@@ -1,8 +1,8 @@
 """Minimal SKILL.md frontmatter reader (standard library only).
 
 Reads the first ``---`` delimited block and returns flat ``key: value`` pairs.
-Values may be plain or wrapped in single or double quotes. Block scalars
-(``>``, ``|``) and multi-line values raise ``ValueError`` rather than being misread.
+Values may be plain or wrapped in single or double quotes. Block scalars (``>``, ``|``),
+plain or quoted multi-line values, and duplicate keys raise ``ValueError`` rather than being misread.
 """
 
 from pathlib import Path
@@ -17,6 +17,23 @@ def _unquote(value: str) -> str:
     return value
 
 
+def _closes_cleanly(raw: str) -> bool:
+    """True if a value that opens with a quote also closes it, at the very end."""
+    quote = raw[0]
+    i = 1
+    while i < len(raw):
+        if quote == '"' and raw[i] == "\\":
+            i += 2
+            continue
+        if raw[i] == quote:
+            if quote == "'" and raw[i + 1 : i + 2] == "'":  # '' is an escaped quote
+                i += 2
+                continue
+            return i == len(raw) - 1
+        i += 1
+    return False
+
+
 def parse_frontmatter(path: Path) -> dict:
     lines = Path(path).read_text(encoding="utf-8").splitlines()
     if not lines or lines[0].strip() != "---":
@@ -27,14 +44,23 @@ def parse_frontmatter(path: Path) -> dict:
             return fields
         key, sep, value = line.partition(":")
         if sep and key.strip() and not key[0].isspace():
+            name = key.strip()
             raw = value.strip()
-            nxt = lines[i + 1] if i + 1 < len(lines) else ""
-            if raw[:1] in (">", "|") or (not raw and nxt[:1].isspace() and nxt.strip()):
-                # Block scalars / multi-line values would be silently truncated,
-                # which would let a long description evade the budget eval.
+            # Every form below would be silently truncated to its first line,
+            # which would let a long description evade the budget eval.
+            following = next((n for n in lines[i + 1 :] if n.strip()), "")
+            if following.strip() == "---":
+                following = ""
+            if (
+                raw[:1] in (">", "|")
+                or following[:1].isspace()
+                or (raw[:1] in ('"', "'") and not _closes_cleanly(raw))
+            ):
                 raise ValueError(
-                    f"{path}: field {key.strip()!r} uses a multi-line value; "
+                    f"{path}: field {name!r} spans multiple lines; "
                     "write it as a single-line scalar"
                 )
-            fields[key.strip()] = _unquote(value)
+            if name in fields:
+                raise ValueError(f"{path}: field {name!r} is defined more than once")
+            fields[name] = _unquote(value)
     raise ValueError(f"{path}: unterminated frontmatter block")

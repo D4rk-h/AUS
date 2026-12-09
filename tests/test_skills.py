@@ -129,3 +129,18 @@ def test_claude_md_block_restores_both_checkpoint_and_kb_discipline():
     for needed in ("Status: IN PROGRESS", "Status: CLOSED", "every 2 min", "every 1 min",
                    "If `kb/` exists", "kb/00-brief.md", "graphify query"):
         assert needed in block, needed
+
+
+@pytest.mark.parametrize("body", [
+    "description: foo\n  bar",            # plain multi-line scalar
+    "description: foo\n\n  bar",          # blank line, then continuation
+    'description: "foo\n  bar"',          # multi-line double-quoted
+    "description: 'foo\n  bar'",          # multi-line single-quoted
+    'description: "foo\nbar"',            # unindented quoted continuation
+    "description: foo\ndescription: bar",  # duplicate key, last one silently wins
+])
+def test_parse_frontmatter_rejects_other_multiline_or_ambiguous_forms(tmp_path, body):
+    f = tmp_path / "SKILL.md"
+    f.write_text(f"---\nname: x\n{body}\n---\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="SKILL.md"):
+        parse_frontmatter(f)
