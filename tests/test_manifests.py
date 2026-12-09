@@ -15,9 +15,13 @@ def test_marketplace_colists_superpowers_from_obra():
     entries = json.loads(MARKETPLACE_PATH.read_text(encoding="utf-8"))["plugins"]
     names = {e["name"] for e in entries}
     assert names == {"aus", "superpowers"}
-    sp = next(e for e in entries if e["name"] == "superpowers")
-    assert "obra/superpowers" in json.dumps(sp["source"])
+    by_name = {e["name"]: e for e in entries}
+    sp = by_name["superpowers"]
+    assert sp["source"]["source"] == "url"
+    assert sp["source"]["url"] == "https://github.com/obra/superpowers.git"
+    assert "version" not in sp
     assert sp["author"]["name"] == "Jesse Vincent"
+    assert by_name["aus"]["source"] == "./"
 
 def test_notice_credits_every_upstream():
     text = NOTICE_PATH.read_text(encoding="utf-8")
