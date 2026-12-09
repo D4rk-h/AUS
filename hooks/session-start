@@ -43,24 +43,24 @@ MAX_BYTES=8192
 LC_ALL=C
 
 # Read at most MAX_LINES lines and at most MAX_BYTES bytes, then STOP. The old
-# loop read on to the end of the file to count the omitted lines, which cost 6
-# seconds of synchronous startup on a 200,000-line brief; the count is not worth
-# that, so `cut` records only THAT the text was cut and the notice says so.
+# loop read on to the end of the file to count the omitted lines, which cost 4
+# to 6 seconds of synchronous startup on a 200,000-line brief; the count is not worth
+# that, so `clipped` records only THAT the text was cut and the notice says so.
 # The `|| [ -n "$line" ]` keeps a final line that has no trailing newline.
 # read -r keeps backslashes and CRs intact.
 text=""
 kept=0
 bytes=0
-cut=""
+clipped=""
 while IFS= read -r line || [ -n "$line" ]; do
   if [ "$kept" -ge "$MAX_LINES" ]; then
-    cut="lines"
+    clipped="lines"
     break
   fi
   room=$((MAX_BYTES - bytes))
   [ "$kept" -eq 0 ] || room=$((room - 1))  # the newline joining this line to the last
   if [ "$room" -le 0 ]; then
-    cut="bytes"
+    clipped="bytes"
     break
   fi
   if [ "${#line}" -gt "$room" ]; then
@@ -88,7 +88,7 @@ while IFS= read -r line || [ -n "$line" ]; do
     else
       line="${line}${cont}"  # a whole character, or no sequence at all: keep it
     fi
-    cut="bytes"
+    clipped="bytes"
   fi
   if [ "$kept" -eq 0 ]; then
     text="$line"
@@ -98,14 +98,14 @@ while IFS= read -r line || [ -n "$line" ]; do
     bytes=$((bytes + ${#line} + 1))
   fi
   kept=$((kept + 1))
-  [ -z "$cut" ] || break
+  [ -z "$clipped" ] || break
 done < "$BRIEF"
 
 # Nothing readable in it (empty file): say nothing.
 [ "$kept" -gt 0 ] || exit 0
 
-if [ -n "$cut" ]; then
-  if [ "$cut" = "lines" ]; then
+if [ -n "$clipped" ]; then
+  if [ "$clipped" = "lines" ]; then
     at="${MAX_LINES}-line cap"
   else
     at="${MAX_BYTES}-byte cap"
