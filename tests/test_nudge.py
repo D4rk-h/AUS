@@ -6,12 +6,12 @@ from pathlib import Path
 
 import pytest
 
+from aus_hooks import hookio, nudge, sessionstate
+from aus_hooks.nudge import decide, should_nudge
 from conftest import HOOK_MODULES, REPO_ROOT
 
-sys.path.insert(0, str(REPO_ROOT / "hooks"))
-
-from aus_hooks import hookio, nudge, sessionstate  # noqa: E402
-from aus_hooks.nudge import decide, should_nudge  # noqa: E402
+# aus_hooks is importable because pyproject.toml puts "hooks" on pythonpath,
+# like every other path this suite uses. It used to be inserted here by hand.
 
 
 @pytest.fixture

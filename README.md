@@ -57,11 +57,17 @@ What the figure counts, exactly:
 - A skill's `name` is also always-on and is not counted. The three-skill cap bounds how many names there are, not how long they are.
 - When AUS later adds slash commands, their descriptions are also always-on and are not in this figure.
 
-Measure it yourself: `python -c "from eval.budget import measure_always_on; print(measure_always_on('skills'))"`.
+Measure it yourself, from the repository root (the `eval` package is not installed, so it is imported from the working directory):
+
+```
+python -c "from eval.budget import measure_always_on; print(measure_always_on('skills'))"
+```
 
 ## Measuring context economy on your own project
 
 `eval/context_economy.py` compares the characters Claude would read to orient itself without a knowledge base (the project's tracked files) against with one (`kb/00-brief.md`):
+
+Run this from the repository root too, for the same reason:
 
 ```python
 from eval.context_economy import cold_start_cost

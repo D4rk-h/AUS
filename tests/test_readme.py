@@ -207,3 +207,11 @@ def test_readme_links_the_conventions_document_and_it_covers_the_rules():
     # The standing test rule, in the form it has to be applied in.
     assert "the test is decoration" in prose
     assert "delete the sentence, run the test, watch it fail" in prose
+
+
+def test_readme_snippets_say_where_to_run_them():
+    """Both copy-paste snippets fail elsewhere with ModuleNotFoundError: 'eval'."""
+    t = _flat()
+    assert "Measure it yourself, from the repository root" in t
+    assert "the `eval` package is not installed, so it is imported from the working directory" in t
+    assert "Run this from the repository root too" in t

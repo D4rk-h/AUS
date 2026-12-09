@@ -15,8 +15,10 @@ co-listed or linked where it applies.
    Author: Safi Shamsi
    Package: PyPI "graphifyy"
    Sponsor: https://github.com/sponsors/safishamsi
-   Use: installed as an external dependency by the AUS bootstrap. It is never
-   vendored.
+   Use: an external dependency, which the user installs themselves with
+   `pip install graphifyy` (a plugin cannot pip-install for you). It is never
+   vendored. No AUS command installs it: /aus-bootstrap is designed but not in
+   this release.
 
 3. ECC (Everything Claude Code)
    Author: Affaan Mustafa
