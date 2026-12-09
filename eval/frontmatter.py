@@ -1,7 +1,7 @@
 """Minimal SKILL.md frontmatter reader (standard library only).
 
 Reads the first ``---`` delimited block and returns flat ``key: value`` pairs.
-Values may be plain or wrapped in single or double quotes. Block scalars (``>``, ``|``),
+Values may be plain or wrapped in single or double quotes. On the budgeted ``description`` field, block scalars (``>``, ``|``),
 plain or quoted multi-line values, and duplicate keys raise ``ValueError`` rather than being misread.
 """
 
@@ -15,6 +15,15 @@ def _unquote(value: str) -> str:
     if len(value) >= 2 and value[0] == value[-1] == "'":
         return value[1:-1].replace("''", "'")
     return value
+
+
+# Only the budgeted field can hide a bypass: a multi-line value is truncated to its
+# first line, understating its length. Other keys (``metadata:`` blocks etc.) may
+# carry indented children and are not checked. Evidence: across 1012 installed
+# SKILL.md files, ``name`` and ``description`` are universal, ``metadata`` appears in
+# 427 and ``tools`` in 31 (nested), and ``when_to_use`` as a key in none, so only
+# ``description`` is budgeted.
+BUDGETED_KEYS = ("description",)
 
 
 def _closes_cleanly(raw: str) -> bool:
@@ -51,7 +60,7 @@ def parse_frontmatter(path: Path) -> dict:
             following = next((n for n in lines[i + 1 :] if n.strip()), "")
             if following.strip() == "---":
                 following = ""
-            if (
+            if name in BUDGETED_KEYS and (
                 raw[:1] in (">", "|")
                 or following[:1].isspace()
                 or (raw[:1] in ('"', "'") and not _closes_cleanly(raw))
@@ -60,7 +69,7 @@ def parse_frontmatter(path: Path) -> dict:
                     f"{path}: field {name!r} spans multiple lines; "
                     "write it as a single-line scalar"
                 )
-            if name in fields:
+            if name in BUDGETED_KEYS and name in fields:
                 raise ValueError(f"{path}: field {name!r} is defined more than once")
             fields[name] = _unquote(value)
     raise ValueError(f"{path}: unterminated frontmatter block")

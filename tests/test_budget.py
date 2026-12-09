@@ -48,9 +48,14 @@ def test_measure_counts_characters_of_each_description(tmp_path):
     assert (r.skill_count, r.total_description_chars) == (2, 16)
 
 
-def test_measure_counts_when_to_use_because_it_is_always_on_too(tmp_path):
+def test_measure_counts_description_only(tmp_path):
     _skill(tmp_path, "a", "name: a\ndescription: hello\nwhen_to_use: world!")
-    assert measure_always_on(tmp_path).per_skill == {"a": 11}
+    assert measure_always_on(tmp_path).per_skill == {"a": 5}
+
+
+def test_metadata_block_does_not_break_measurement(tmp_path):
+    _skill(tmp_path, "a", "name: a\ndescription: hello\nmetadata:\n  origin: x\n  tags:\n    - y")
+    assert measure_always_on(tmp_path).per_skill == {"a": 5}
 
 
 def test_over_ceiling_is_detectable(tmp_path):

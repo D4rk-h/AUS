@@ -144,3 +144,13 @@ def test_parse_frontmatter_rejects_other_multiline_or_ambiguous_forms(tmp_path, 
     f.write_text(f"---\nname: x\n{body}\n---\n", encoding="utf-8")
     with pytest.raises(ValueError, match="SKILL.md"):
         parse_frontmatter(f)
+
+
+def test_parse_frontmatter_accepts_indented_blocks_under_other_keys(tmp_path):
+    f = tmp_path / "SKILL.md"
+    f.write_text("---\nname: x\ndescription: short\nmetadata:\n  origin: a\n  tags:\n    - b\ntools: |\n  Read\n---\n", encoding="utf-8")
+    fm = parse_frontmatter(f)
+    assert fm["name"] == "x" and fm["description"] == "short"
+    f.write_text("---\nname: x\nmetadata:\n  a: b\ndescription: foo\n  bar\n---\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="SKILL.md"):
+        parse_frontmatter(f)

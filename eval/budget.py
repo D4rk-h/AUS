@@ -1,7 +1,7 @@
 """Always-on context budget: how many characters of skill description load every session.
 
-Only a skill's description (plus ``when_to_use``, which Claude Code appends to it in the
-skill listing) is always on; the body loads on demand. Sizes are in characters, not
+Only a skill's description is budgeted; the body loads on demand. (``name`` is also
+listed but is a few characters, bounded by the three-skill cap, and is not counted.) Sizes are in characters, not
 tokens: no tokenizer ships in the standard library.
 """
 
@@ -9,8 +9,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from eval.frontmatter import parse_frontmatter
-
-ALWAYS_ON_FIELDS = ("description", "when_to_use")
 
 
 @dataclass
@@ -31,5 +29,5 @@ def measure_always_on(skills_dir: Path) -> BudgetReport:
         fm = parse_frontmatter(skill_md)
         if not fm.get("description", "").strip():
             raise ValueError(f"{skill_md}: missing or empty description")
-        per_skill[d.name] = sum(len(fm.get(f, "")) for f in ALWAYS_ON_FIELDS)
+        per_skill[d.name] = len(fm["description"])
     return BudgetReport(len(per_skill), sum(per_skill.values()), per_skill)
