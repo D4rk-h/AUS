@@ -1,309 +1,290 @@
 ---
-name: "checkpoint-md"
-description: "Mantiene un checkpoint.md autocontenido (objetivo, contexto sintetizado de la conversación, decisiones, qué está hecho, en curso y pendiente, próximo paso) para que una sesión nueva, desde cero y sin el historial del chat, pueda continuar la tarea con éxito. No usa hooks ni scripts, solo instrucciones. Actualízalo al empezar y al terminar cada turno de trabajo, tras ser interrumpido y, en tareas largas, periódicamente (pasados 5 min cada 2 min; pasados 10 min cada 1 min). Úsala siempre que el usuario mencione checkpoint, guardar progreso, poder retomar, continuar en otro chat, traspaso o handoff, que no se pierda el avance o el contexto, o invoque /checkpoint-md; y en cualquier tarea larga o de varios pasos mientras esté activa."
+name: knowledge-base
+description: "Keep a self-contained checkpoint.md and a graphify-indexed kb/ so a new session resumes from written notes, never by rereading the chat. Use at session start, after compaction or /clear, when closing a work turn, and when the user asks about a knowledge base, graphify, handoff, or saving tokens."
 ---
 
-# Checkpoint autocontenido (solo instrucciones)
+# Knowledge base: a handover that survives the chat
 
-Mantén un `checkpoint.md` en la raíz del proyecto como **traspaso de contexto**: tras leerlo, una sesión nueva, sin el chat ni tu memoria, debe poder continuar la tarea con éxito, sin volver a preguntar lo ya resuelto y sin repetir lo ya descartado.
+Goal: a new session starts **from the written base alone** and spends no tokens rereading the chat. Keep a `checkpoint.md` in the project root as the handover, slice it into atomic notes in `kb/`, and index those with graphify so they can be queried instead of read.
 
-**Prueba del arranque en frío.** Cada vez que actualices el fichero, imagina que se borra todo el chat y que otra sesión solo dispone de `checkpoint.md` y del repositorio. ¿Puede responder «sí» a todo esto?
-
-1. ¿Sabe qué se pide y cuándo está terminado?
-2. ¿Sabe qué está hecho, qué está a medias y qué falta?
-3. ¿Sabe por qué se tomaron las decisiones y qué no debe repetir?
-4. ¿Sabe las preferencias y restricciones del usuario?
-5. ¿Puede localizar los ficheros y ejecutar o comprobar cosas sin adivinar?
-6. ¿Sabe cuál es el primer paso exacto?
-
-Si alguna respuesta es «no», complétalo antes de seguir.
-
-**No hay hooks ni scripts: nada te obliga a cumplir esto salvo seguir el protocolo.** Trátalo como parte de cada turno de trabajo, no como algo opcional. Si notas que te saltaste un paso, hazlo en cuanto lo notes.
-
-Un **turno de trabajo** es cualquier respuesta en la que vayas a modificar ficheros, ejecutar comandos o investigar en varios pasos. La conversación pura (una pregunta rápida sin tocar nada) no lo necesita.
-
-## Formato de `checkpoint.md`
-
-Un único fichero, en el idioma del usuario. Si no existe, créalo con esta estructura:
-
-```markdown
-# Checkpoint — <título corto de la tarea>
-
-- Estado: EN CURSO            <!-- EN CURSO | CERRADO -->
-- Turno iniciado: <epoch> (<fecha y hora legibles>)
-- Último checkpoint: <epoch> (<fecha y hora legibles>)
-- Rama/commit al guardar: <rama @ hash corto, o "no es un repo git">
-
-## Cómo retomar (léelo primero)
-<3-6 líneas: qué es esta tarea en una frase, en qué punto está, qué hacer primero
-(comando para comprobar el estado real y qué leer) y cómo mantener este fichero:
-seguir la skill `checkpoint-md` si está disponible; si no, actualizarlo con este mismo formato.>
-
-## Objetivo
-- Petición original: <con las palabras del usuario o muy fiel a ellas>
-- Resultado esperado y criterio de "terminado": <...>
-- Fuera de alcance / no hacer: <lo que el usuario descartó o prohibió explícitamente>
-
-## Contexto sintetizado
-### Proyecto y entorno
-<qué es el proyecto, stack y versiones relevantes, estructura que importa, comandos EXACTOS para
-ejecutar/probar/desplegar, dependencias, accesos necesarios (sin secretos)>
-
-### Historia resumida
-<cronología comprimida de la conversación y del trabajo: qué se hizo o intentó y en qué orden,
-dónde cambió el rumbo y por qué>
-
-### Requisitos y preferencias del usuario
-- <requisitos funcionales, estilo, idioma, tono, convenciones, límites, lo que valora y lo que le molesta>
-
-### Decisiones tomadas
-- <decisión> — porque <motivo>. Descartado: <alternativa> (porque <motivo>).
-
-### Hallazgos y trampas
-- <problema o hallazgo → causa → solución>. Intentos fallidos que no conviene repetir: <...>
-
-### Mapa de ficheros
-- `ruta/exacta` — <su papel; estado: nuevo / modificado / pendiente / no tocar>
-
-### Glosario y supuestos
-- <término propio de la tarea> → <significado>
-- Supuesto sin confirmar: <...> (confirmar con el usuario si bloquea)
-
-## Hecho
-- [x] <cosa terminada y verificada, con ficheros relevantes>
-
-## En curso
-- <qué se hace exactamente, dónde (fichero/función) y qué falta para cerrarlo>
-
-## Pendiente
-- [ ] <pasos que faltan, en orden de ejecución>
-
-## Próximo paso
-<acción concreta con la que retomar, tan específica que alguien sin contexto pueda ejecutarla>
-```
-
-## Cómo sintetizar bien el contexto
-
-- **Autocontenido.** Sin «como dijimos», «lo anterior», «el fichero de antes», ni referencias al chat o a tu memoria. Cada ítem debe entenderse solo. Define los términos propios de la tarea.
-- **Concreto y copiable.** Rutas exactas, nombres exactos de funciones, comandos completos, versiones, URLs, IDs, valores. Fechas absolutas (nunca «ayer» o «mañana»).
-- **Síntesis, no transcripción.** Conserva lo que cambiaría lo que haría la siguiente sesión: requisitos, el porqué de las decisiones, lo descartado, las trampas. Omite cómo se desarrolló la conversación, el ruido y los intentos triviales.
-- **Cita literal solo cuando la formulación exacta importa** (requisitos ambiguos, restricciones, nombres, textos que el usuario dictó).
-- **Integra, no apiles.** Al actualizar, fusiona lo nuevo en la sección que corresponda. Si algo cambió (un requisito, una decisión), sustituye lo viejo y deja una nota breve de qué cambió y por qué cuando afecte al trabajo.
-- **Acotado.** Apunta a 100-250 líneas. Si crece, condensa lo antiguo (historia más corta, lo ya hecho que no condiciona el futuro en una línea), pero **nunca pierdas** requisitos, decisiones con su motivo, trampas ni el próximo paso. Puedes remitir por ruta a documentación que ya exista en el proyecto para el detalle.
-- **Contrasta con la realidad.** Lo que figure como hecho debe comprobarse en el repositorio o ejecutando (`git status`, `git diff`, tests), no solo recordarlo.
-- **Nunca guardes secretos** (tokens, contraseñas, claves): indica dónde están, no su valor.
-- **Si el usuario cambia a otra tarea**, reemplaza el contenido; si es la misma, actualízalo.
-
-## Protocolo
-
-### 1. Al empezar un turno de trabajo (antes de tocar nada)
-
-1. Si existe `checkpoint.md`, léelo **entero**. Excepción: si existe `kb/00-brief.md` (base de conocimiento de la skill `checkpoint-kb`), sigue el *Arranque* de esa skill en su lugar: lee el brief y consulta el grafo, sin releer el chat; `checkpoint.md` solo por secciones, o entero si la base está desfasada.
-2. Si no existe, créalo ahora **sintetizando todo el contexto relevante de la conversación hasta este momento**, no solo del turno actual: la tarea puede llevar horas de chat antes de activar esta skill.
-3. Si pone `Estado: EN CURSO`, el turno anterior **no se cerró** (interrupción o cierre brusco). Reconcilia primero: comprueba el estado real y corrige *Hecho / En curso / Pendiente* y el contexto que haya quedado desfasado. Marca como no verificado lo que no puedas comprobar.
-4. Lee la hora: `date +%s` (en PowerShell: `[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()`).
-5. En **una sola edición** escribe `Estado: EN CURSO`, `Turno iniciado` y `Último checkpoint` con la hora actual, y el plan de este turno en *En curso* / *Pendiente*. Así, aunque te interrumpan a los diez segundos, el fichero ya sabe qué ibas a hacer.
-
-### 2. Durante el turno: reloj y cadencia
-
-No tienes reloj; tienes que mirarlo.
-
-- Truco para no gastar llamadas extra: añade `; echo "t=$(date +%s)"` a los comandos Bash que ya ibas a ejecutar.
-- Si llevas 3-4 llamadas a herramientas sin ver la hora, léela con `date +%s`. Mírala también antes de empezar cada subtarea.
-- Calcula `transcurrido = ahora − Turno iniciado` y `desde_último = ahora − Último checkpoint`:
-
-| Transcurrido en el turno | Actualiza cuando `desde_último` sea |
-|---|---|
-| menos de 5 min | no hace falta (solo al empezar y al terminar) |
-| 5 min o más | 120 s o más |
-| 10 min o más | 60 s o más |
-
-- **Actualización rápida** (la periódica): una edición breve de *Hecho / En curso / Pendiente / Próximo paso* y de cualquier decisión, hallazgo o fichero nuevo que haya surgido, más `Último checkpoint` con la hora actual. No hace falta revisar todo el contexto cada minuto. Sin comentarlo en el chat; sigue con la tarea.
-- Si no ha cambiado nada real desde el último checkpoint, solo refresca `Último checkpoint`.
-
-### 3. Al terminar el turno: ANTES de escribir la respuesta final
-
-El orden importa: la respuesta final cierra tu turno y después ya no puedes editar nada.
-
-1. **Actualización completa**: integra en *Contexto sintetizado* todo lo aprendido o decidido en el turno (requisitos nuevos, decisiones con su motivo, hallazgos, ficheros), actualiza *Hecho / En curso / Pendiente / Próximo paso*, y condensa si el fichero ha crecido demasiado.
-2. Pasa la **prueba del arranque en frío**.
-3. En la misma edición pon `Estado: CERRADO`, `Último checkpoint` con la hora actual y la rama/commit.
-4. Si existe `kb/` (skill `checkpoint-kb`), sincroniza la base con el checkpoint y actualiza el grafo siguiendo esa skill. Es lo último que haces antes de responder.
-5. Solo entonces escribe la respuesta, con como mucho una línea «✓ checkpoint actualizado» (o «✓ checkpoint y base actualizados» si hay `kb/`).
-
-Antes de dar por terminado cualquier turno de trabajo, hazte esta pregunta: **«¿he actualizado checkpoint.md, pasado la prueba en frío, puesto CERRADO y sincronizado la base si existe?»** Si no, hazlo ahora.
-
-### 4. Al retomar en una sesión nueva o tras compactar
-
-Si el usuario dice «lee checkpoint.md y continúa», o existe el fichero y la tarea sigue:
-
-1. Si existe `kb/00-brief.md`, arranca con la skill `checkpoint-kb` (brief + consultas al grafo; nunca releas el chat ni transcripts) y lee `checkpoint.md` solo si la base está desfasada. Si no hay base, léelo entero. En ambos casos comprueba con el repositorio (`git status`/`git diff`, tests rápidos) que refleja la realidad. Si discrepan, manda la realidad y corrige el fichero.
-2. Resume al usuario en 2-4 líneas lo que has entendido y desde dónde continúas. No vuelvas a preguntar lo que el fichero ya responde; pregunta solo por los supuestos sin confirmar que bloqueen.
-3. Continúa desde *Próximo paso* aplicando este mismo protocolo.
-
-## Límites (sé claro con el usuario si pregunta)
-
-- **Nada fuerza el cumplimiento.** Es un protocolo, no un mecanismo: puedes olvidarlo, sobre todo en tareas muy largas.
-- **La calidad de la síntesis depende de ti.** La prueba del arranque en frío y el contraste con el repositorio son la defensa contra resúmenes vagos o desactualizados.
-- **Interrupciones**: al pulsar Esc no tienes oportunidad de escribir. Se mitiga con el plan guardado al empezar y se detecta en el siguiente turno por `Estado: EN CURSO`.
-- **La cadencia es aproximada**: solo puedes mirar la hora entre llamadas a herramientas, y una herramienta larga retrasa el siguiente chequeo.
-- **Persistencia**: esta skill solo pesa en tu contexto mientras está activa y puede diluirse tras compactar. Para hacerla permanente, **ofrece** al usuario (sin editar nada sin su permiso) añadir esto a su `CLAUDE.md`:
-
-```markdown
-## Checkpoint
-En todo turno de trabajo sigue la skill `checkpoint-md`: lee `checkpoint.md` al empezar (si pone Estado: EN CURSO, reconcilia), actualízalo antes de dar la respuesta final con el contexto sintetizado y el estado, marcando Estado: CERRADO, y en tareas largas cada 2 min pasados 5 min y cada 1 min pasados 10 min.
-```
-
-Sugiere también añadir `checkpoint.md` al `.gitignore` si no quiere versionarlo, y recuérdale que para continuar en un chat nuevo basta con decir: «Lee checkpoint.md y continúa».---
-name: "checkpoint-kb"
-description: "Construye y mantiene con graphify una base de conocimiento alimentada por checkpoint.md y obliga a arrancar solo desde ella, sin releer el chat. Úsala al empezar sesión o tras compactar si existe kb/, al cerrar turnos con checkpoint-md, y si piden graphify, base de conocimiento o ahorrar tokens."
----
-
-# Base de conocimiento con graphify (alimentada por checkpoint-md)
-
-Objetivo: que una sesión nueva arranque **solo desde la base** y no gaste tokens releyendo el chat.
-
-| Capa | Qué es | Papel |
+| Layer | What it is | Role |
 |---|---|---|
-| Chat | Conversación | Efímero. **Nunca es fuente.** |
-| `checkpoint.md` | Traspaso de la skill `checkpoint-md` | Fuente escrita de verdad (derivada de la realidad del repo). |
-| `kb/` | El checkpoint troceado en notas atómicas | Lo que graphify indexa. |
-| `graphify-out/` | `graph.json`, `GRAPH_REPORT.md`, `cache/` | Índice consultable: se pregunta, no se lee. |
+| Chat | The conversation | Ephemeral. **Never a source.** |
+| `checkpoint.md` | Self-contained handover | Written source of truth (derived from the real state of the repo). |
+| `kb/` | The checkpoint sliced into atomic notes | What graphify indexes. |
+| `graphify-out/` | `graph.json`, `GRAPH_REPORT.md`, `cache/` | Queryable index: you ask it, you do not read it. |
 
-Si discrepan: **repositorio real > `checkpoint.md` > `kb/`**. La base es derivada; si dudas, corrígela desde el checkpoint.
+If they disagree: **the real repository > `checkpoint.md` > `kb/`**. The base is derived; when in doubt, correct it from the checkpoint.
 
-## Regla de oro: no releer el chat
+**Nothing forces you to follow this.** There are no scripts to run it for you. Treat it as part of every work turn, not an option. If you notice you skipped a step, do it as soon as you notice.
 
-Salvo petición explícita del usuario, **prohibido**: releer o resumir el historial para «ponerte al día», abrir transcripts (`~/.claude/projects/**/*.jsonl`, exportaciones de chat) o pedir que te peguen otra vez el contexto.
+A **work turn** is any response in which you will modify files, run commands, or investigate in several steps. Pure conversation (a quick question that touches nothing) does not need it.
 
-Si te falta información, sube esta escalera y para en cuanto la tengas:
-1. `kb/00-brief.md` → 2. `graphify query` → 3. la nota concreta → 4. sección concreta de `checkpoint.md` → 5. **una** pregunta precisa al usuario. Nunca el chat.
+## Golden rule: never the chat
 
-Única excepción, la **ingesta**: si el usuario aporta un chat o transcript para retomar, léelo una sola vez (por trozos si es enorme), destílalo a `checkpoint.md` y a `kb/`, anota en `kb/historia.md` «Ingestado: <fuente>, <fecha>» y no lo vuelvas a abrir.
+Unless the user explicitly asks, it is **forbidden** to reread or summarise the history to "catch up", to open transcripts (`~/.claude/projects/**/*.jsonl`, chat exports), or to ask the user to paste the context again.
 
-## Estructura de `kb/`
+If you lack information, climb this escalation ladder and stop as soon as you have it:
+
+1. `kb/00-brief.md`
+2. `graphify query`
+3. the specific note
+4. a specific section of `checkpoint.md`
+5. **one** precise question to the user. Never the chat.
+
+The only exception is **ingestion**: if the user supplies a chat or transcript in order to resume, read it once (in chunks if it is huge), distil it into `checkpoint.md` and `kb/`, record "Ingested: <source>, <date>" in `kb/history.md`, and do not open it again.
+
+## The cold-start test
+
+Every time you update the checkpoint, imagine the whole chat is deleted and another session has only `checkpoint.md` and the repository. Can it answer "yes" to all of these?
+
+1. Does it know what is being asked and when the work is done?
+2. Does it know what is done, what is half-done, and what is missing?
+3. Does it know why decisions were made and what must not be repeated?
+4. Does it know the user's preferences and constraints?
+5. Can it find the files and run or check things without guessing?
+6. Does it know the exact first step?
+
+If any answer is "no", fill the gap before moving on. Run the same test on `kb/00-brief.md`.
+
+## Format of `checkpoint.md`
+
+A single file, in the user's language. If it does not exist, create it with this structure:
+
+```markdown
+# Checkpoint — <short task title>
+
+- Status: IN PROGRESS            <!-- IN PROGRESS | CLOSED -->
+- Turn started: <epoch> (<readable date and time>)
+- Last checkpoint: <epoch> (<readable date and time>)
+- Branch/commit when saved: <branch @ short hash, or "not a git repo">
+
+## How to resume (read this first)
+<3-6 lines: what this task is in one sentence, where it stands, what to do first
+(a command to check the real state and what to read), and how to maintain this
+file: follow the `knowledge-base` skill if available; otherwise update it in this same format.>
+
+## Goal
+- Original request: <in the user's words, or very faithful to them>
+- Expected result and definition of "done": <...>
+- Out of scope / do not do: <what the user explicitly ruled out or forbade>
+
+## Synthesised context
+### Project and environment
+<what the project is, relevant stack and versions, the structure that matters, EXACT commands to
+run/test/deploy, dependencies, access needed (no secrets)>
+
+### Condensed history
+<compressed chronology of the conversation and the work: what was done or tried and in what order,
+where the course changed and why>
+
+### User requirements and preferences
+- <functional requirements, style, language, tone, conventions, limits, what they value and what annoys them>
+
+### Decisions made
+- <decision> — because <reason>. Rejected: <alternative> (because <reason>).
+
+### Findings and traps
+- <problem or finding → cause → fix>. Failed attempts not worth repeating: <...>
+
+### File map
+- `exact/path` — <its role; status: new / modified / pending / do not touch>
+
+### Glossary and assumptions
+- <task-specific term> → <meaning>
+- Unconfirmed assumption: <...> (confirm with the user if it blocks)
+
+## Done
+- [x] <finished and verified item, with relevant files>
+
+## In progress
+- <what exactly is being done, where (file/function) and what is left to close it>
+
+## Pending
+- [ ] <remaining steps, in execution order>
+
+## Next step
+<a concrete action to resume with, specific enough for someone with no context to execute>
+```
+
+### Synthesising the context well
+
+- **Self-contained.** No "as we said", "the above", "the earlier file", and no references to the chat or to your memory. Every item must be understandable alone. Define task-specific terms.
+- **Concrete and copyable.** Exact paths, function names, full commands, versions, URLs, IDs, values. Absolute dates (never "yesterday" or "tomorrow").
+- **Synthesis, not transcription.** Keep what would change what the next session does: requirements, the why behind decisions, what was rejected, the traps. Omit how the conversation unfolded, the noise, and trivial attempts.
+- **Quote verbatim only when the exact wording matters** (ambiguous requirements, constraints, names, text the user dictated).
+- **Integrate, do not pile up.** When updating, merge the new material into the right section. If something changed (a requirement, a decision), replace the old and leave a short note of what changed and why when it affects the work.
+- **Bounded.** Aim for 100-250 lines. If it grows, condense the old (shorter history, finished work that no longer constrains the future in one line), but **never lose** requirements, decisions with their reason, traps, or the next step. You may point by path to documentation that already exists in the project for detail.
+- **Check against reality.** Anything listed as done must be verified in the repository or by running it (`git status`, `git diff`, tests), not just remembered.
+- **Never store secrets** (tokens, passwords, keys): say where they live, not their value.
+- **If the user switches to another task**, replace the content; if it is the same task, update it.
+
+## Structure of `kb/`
 
 ```
 kb/
-  00-brief.md              ≤ 60 líneas. Se lee entero al arrancar.
-  requisitos/R-001-slug.md  una nota por requisito/preferencia
-  decisiones/D-001-slug.md  una por decisión (con motivo y descartado)
-  hallazgos/H-001-slug.md   una por trampa/hallazgo (causa → solución, intentos fallidos)
-  ficheros.md              mapa de ficheros (una línea por ruta)
-  glosario.md              términos y supuestos sin confirmar
-  historia.md              cronología comprimida (≤ 40 líneas)
-  .graphifyignore          contiene: 00-brief.md
+  00-brief.md                ≤ 60 lines. Read in full at startup.
+  requirements/R-001-slug.md one note per requirement/preference
+  decisions/D-001-slug.md    one per decision (with reason and what was rejected)
+  findings/F-001-slug.md     one per trap/finding (cause → fix, failed attempts)
+  files.md                   file map (one line per path)
+  glossary.md                terms and unconfirmed assumptions
+  history.md                 condensed chronology (≤ 40 lines)
+  .graphifyignore            contains: 00-brief.md
 ```
 
-**Nota atómica** (2-8 líneas de cuerpo, autocontenida, sin «como dijimos»):
+**Atomic note** (2-8 body lines, self-contained, no "as we said"):
 
 ```markdown
 ---
 id: D-003
-tipo: decision            # requisito | decision | hallazgo
-estado: vigente           # vigente | reemplazada | descartada | resuelto
-actualizado: 2026-11-03
-reemplaza: D-001          # opcional
+type: decision            # requirement | decision | finding
+status: current           # current | superseded | discarded | resolved
+updated: 2026-11-03
+replaces: D-001           # optional
 ---
-# Usar SQLite en vez de Postgres
-Porque <motivo>. Descartado: Postgres (porque <motivo>). Afecta a `src/db.py`.
-Relacionado: [[R-002]], [[H-001]]
+# Use SQLite instead of Postgres
+Because <reason>. Rejected: Postgres (because <reason>). Affects `src/db.py`.
+Related: [[R-002]], [[F-001]]
 ```
 
-- Enlaza con `[[ID]]` lo relacionado (causa↔decisión↔fichero): son las aristas que graphify aprovecha.
-- **Nunca borres** una nota: si cambia, la antigua pasa a `reemplazada` (con `reemplazada_por`) y se crea la nueva. Lo descartado es memoria de «qué no repetir».
-- Sin secretos: indica dónde están, no su valor.
+- Link related notes with `[[ID]]` (cause ↔ decision ↔ file): those are the edges graphify uses.
+- **Never delete** a note. If it changes, the old one becomes `superseded` (with `superseded_by`) and a new one is created. What was rejected is the memory of "what not to repeat".
+- No secrets: say where they are, not their value.
 
-**`00-brief.md`** (se reescribe entero en cada sincronización):
+**`00-brief.md`** (rewritten in full on every sync):
 
 ```markdown
 ---
-checkpoint_sha: <sha256>     # de checkpoint.md desde "## Cómo retomar"
-sincronizado: <epoch> (<fecha legible>)
-grafo_json: <ruta a graph.json>
-grafo: al_dia                # al_dia | desfasado
+checkpoint_sha: <sha256>     # of checkpoint.md from "## How to resume" onward
+synced: <epoch> (<readable date>)
+graph_json: <path to graph.json>
+graph: up_to_date            # up_to_date | stale
 ---
-# Brief — <tarea>
-Cómo retomar: <3-5 líneas>
-Objetivo y criterio de terminado: <...>
-No hacer / límites: <...>
-Estado: hecho <1-3 líneas> · en curso <...> · pendiente <≤5 siguientes; el resto en checkpoint.md#Pendiente>
-Próximo paso: <acción exacta>
-Índice vigente: R-001 <título>; D-001 <título>; H-001 <título> ...
+# Brief — <task>
+How to resume: <3-5 lines>
+Goal and definition of done: <...>
+Do not do / limits: <...>
+Status: done <1-3 lines> · in progress <...> · pending <next ≤5; the rest in checkpoint.md#Pending>
+Next step: <exact action>
+Current index: R-001 <title>; D-001 <title>; F-001 <title> ...
 ```
 
-## Preparación (una sola vez)
+## Setup (once)
 
-1. `command -v graphify`. Si falta, pide permiso para instalarlo: `uv tool install graphifyy` o `pip install graphifyy`, y luego `graphify install` (el paquete lleva dos «y»; el comando es `graphify`). Ejecuta `graphify --help` y `graphify query --help` y **adapta los comandos de esta skill a lo que tu versión admita**.
-2. Crea `kb/` con la estructura y `kb/.graphifyignore`. Si el proyecto ya usa graphify para el código, no lo toques: la base va en su propio grafo (`kb/`) y las notas enlazan el código por ruta.
-3. **Arranque inicial**: si existe `checkpoint.md`, genera `kb/` a partir de él (no del chat). Si no existe, deja que `checkpoint-md` lo cree (única lectura del chat) y deriva `kb/` de él.
-4. Construye el grafo: invoca la skill `graphify` sobre `./kb` (`/graphify ./kb`). Localiza el resultado con `find . -path '*graphify-out*' -name graph.json` y anota la ruta en `grafo_json` del brief. Prueba: `graphify query "próximo paso" --budget 300 --graph <ruta>` debe devolver algo.
-5. **Ofrece** (sin editar nada sin permiso):
-   - Añadir a `CLAUDE.md`:
+1. `command -v graphify`. If missing, ask permission to install it: `uv tool install graphifyy` or `pip install graphifyy`, then `graphify install` (the package has two "y"s; the command is `graphify`). Run `graphify --help` and `graphify query --help` and **adapt the commands in this skill to what your version supports**.
+2. Create `kb/` with the structure above and `kb/.graphifyignore`. If the project already uses graphify for its code, leave that alone: the base lives in its own graph (`kb/`) and notes link to code by path.
+3. **Initial bootstrap**: if `checkpoint.md` exists, generate `kb/` from it (not from the chat). If it does not, create it first (the one time you read the chat) and derive `kb/` from it.
+4. Build the graph: invoke the `graphify` skill on `./kb` (`/graphify ./kb`). Locate the result with `find . -path '*graphify-out*' -name graph.json` and record the path in `graph_json` in the brief. Check: `graphify query "next step" --budget 300 --graph <path>` must return something.
+5. **Offer** (edit nothing without permission):
+   - Adding to `CLAUDE.md`:
      ```markdown
-     ## Base de conocimiento (checkpoint-kb)
-     Al empezar sesión, tras compactar o /clear: NO releas el chat ni transcripts. Lee `kb/00-brief.md`, consulta `graphify query` y abre solo las notas devueltas (skill `checkpoint-kb`). Al cerrar cada turno de trabajo, sincroniza `kb/` con `checkpoint.md` y actualiza el grafo.
+     ## Knowledge base
+     At session start, after compaction or /clear: do NOT reread the chat or transcripts. Read `kb/00-brief.md`, run `graphify query`, and open only the notes it returns (`knowledge-base` skill). When closing each work turn, sync `kb/` with `checkpoint.md` and update the graph.
      ```
-   - Bloquear la lectura de transcripts en `.claude/settings.json`: `{"permissions": {"deny": ["Read(~/.claude/projects/**)"]}}` (no cubre lecturas por Bash).
-   - Si el proyecto no tiene graphify configurado, `graphify claude install` (añade un recordatorio a `CLAUDE.md` y un hook previo a Glob/Grep que empuja hacia el grafo; se quita con `graphify claude uninstall`). Si tu versión admite `--strict`, bloquea la primera lectura de ficheros en bruto.
-   - Decidir si versionan `kb/` y `graphify-out/` (son el traspaso: suele convenir) o los añaden a `.gitignore`.
+   - Blocking transcript reads in `.claude/settings.json`: `{"permissions": {"deny": ["Read(~/.claude/projects/**)"]}}` (it does not cover reads through the shell).
+   - If the project has no graphify configured, `graphify claude install` (adds a reminder to `CLAUDE.md` and a pre-Glob/Grep hook that nudges toward the graph; remove with `graphify claude uninstall`). If your version supports `--strict`, it blocks the first raw file read.
+   - Whether to version `kb/` and `graphify-out/` (they are the handover, so usually yes) or add them to `.gitignore`. The same goes for `checkpoint.md`; to continue in a new chat the user only needs to say "Read checkpoint.md and continue".
 
-## Sincronización: al cerrar cada turno de trabajo
+## Protocol
 
-Se engancha al paso 3 de `checkpoint-md`. Orden: **(1)** actualización completa de `checkpoint.md` → **(2)** `Estado: CERRADO` → **(3) esta sincronización, lo último antes de responder**. Si algo interrumpe entre (2) y (3), el desfase se detecta solo en el siguiente arranque.
+### 1. Start of a work turn (before touching anything)
 
-En las actualizaciones rápidas periódicas **no** sincronices.
+1. If `kb/00-brief.md` exists, follow **Resuming** below instead of reading the whole checkpoint: read the brief and query the graph, never the chat. Read `checkpoint.md` by section only, or in full if the base is stale.
+2. Otherwise, if `checkpoint.md` exists, read it **in full**.
+3. If neither exists, create `checkpoint.md` now, **synthesising all relevant context from the conversation up to this point**, not just the current turn: the task may have hours of chat behind it before this skill is activated.
+4. If it says `Status: IN PROGRESS`, the previous turn **was not closed** (interruption or abrupt end). Reconcile first: check the real state and correct *Done / In progress / Pending* and any context that has gone stale. Mark as unverified whatever you cannot check.
+5. Read the clock: `date +%s` (PowerShell: `[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()`).
+6. In **a single edit** write `Status: IN PROGRESS`, `Turn started` and `Last checkpoint` with the current time, and this turn's plan in *In progress* / *Pending*. That way, even if you are interrupted ten seconds in, the file already knows what you meant to do.
 
-1. **¿Hay algo que sincronizar?**
+### 2. During the turn: clock and cadence
+
+You have no clock; you have to look at one.
+
+- To avoid extra calls, append `; echo "t=$(date +%s)"` to shell commands you were going to run anyway.
+- If you have made 3-4 tool calls without seeing the time, read it with `date +%s`. Also check it before starting each subtask.
+- Compute `elapsed = now − Turn started` and `since_last = now − Last checkpoint`:
+
+| Elapsed in the turn | Update when `since_last` is |
+|---|---|
+| under 5 min | not needed (only at start and end) |
+| 5 min or more | 120 s or more |
+| 10 min or more | 60 s or more |
+
+- **Quick update** (the periodic one): a short edit of *Done / In progress / Pending / Next step* and of any decision, finding, or file that has appeared, plus `Last checkpoint` with the current time. No need to review all the context every minute. Do not comment on it in the chat; keep working.
+- If nothing real has changed since the last checkpoint, only refresh `Last checkpoint`.
+- Quick updates do **not** sync `kb/`.
+
+### 3. End of the turn: BEFORE writing the final answer
+
+Order matters: the final answer closes your turn and afterwards you can no longer edit anything.
+
+1. **Full update**: integrate into *Synthesised context* everything learned or decided in the turn (new requirements, decisions with their reason, findings, files), update *Done / In progress / Pending / Next step*, and condense if the file has grown too large.
+2. Pass the **cold-start test**.
+3. In the same edit set `Status: CLOSED`, `Last checkpoint` with the current time, and the branch/commit.
+4. If `kb/` exists, sync it (see **Sync** below). It is the last thing you do before answering.
+5. Only then write the answer, with at most one line: "✓ checkpoint updated" (or "✓ checkpoint and base updated" if there is a `kb/`).
+
+Before considering any work turn finished, ask yourself: **"Have I updated checkpoint.md, passed the cold-start test, set CLOSED, and synced the base if there is one?"** If not, do it now.
+
+## Sync: when closing each work turn
+
+Order: **(1)** full update of `checkpoint.md` → **(2)** `Status: CLOSED` → **(3) this sync, the last thing before answering**. If something interrupts between (2) and (3), the drift is detected at the next start.
+
+1. **Is there anything to sync?**
    ```bash
-   H=$(sed -n '/^## Cómo retomar/,$p' checkpoint.md | sha256sum | cut -d' ' -f1)
-   grep -q "^checkpoint_sha: $H" kb/00-brief.md && echo SINCRONIZADA || echo DESFASADA
+   H=$(sed -n '/^## How to resume/,$p' checkpoint.md | sha256sum | cut -d' ' -f1)
+   grep -q "^checkpoint_sha: $H" kb/00-brief.md && echo SYNCED || echo STALE
    ```
-   Si sale SINCRONIZADA, termina aquí.
-2. **Crea o actualiza solo lo que cambió en este turno** (lo sabes porque acabas de integrarlo; no releas el checkpoint entero). Nuevo ID = último + 1:
+   If it prints SYNCED, stop here.
+2. **Create or update only what changed this turn** (you know because you just integrated it; do not reread the whole checkpoint). New ID = last + 1:
    ```bash
    next(){ l=$(ls kb/$1 2>/dev/null | grep -oE "^$2-[0-9]+" | sort | tail -1); l=${l:-$2-000}; printf '%s-%03d\n' $2 $((10#${l#$2-}+1)); }
-   next decisiones D     # → D-004 (D-001 si la carpeta está vacía)
+   next decisions D     # → D-004 (D-001 if the folder is empty)
    ```
-   Si la sincronización llega tras una interrupción o sin saber qué cambió, haz una **reconciliación completa**: lee `checkpoint.md` una vez y compáralo con el índice del brief y con `grep -rl` por ID.
-3. **Reescribe `00-brief.md`**, añade 1-3 líneas a `historia.md` (condensa si pasa de 40) y toca `ficheros.md` / `glosario.md` solo si hay entradas nuevas.
-4. **Comprobaciones** (antes de actualizar el grafo):
+   If the sync comes after an interruption, or you do not know what changed, do a **full reconciliation**: read `checkpoint.md` once and compare it with the brief's index and with `grep -rl` by ID.
+3. **Rewrite `00-brief.md`**, add 1-3 lines to `history.md` (condense if it passes 40), and touch `files.md` / `glossary.md` only if there are new entries.
+4. **Checks** (before updating the graph):
    ```bash
    wc -l < kb/00-brief.md                                               # ≤ 60
-   ls kb/*/ | grep -oE '^[RDH]-[0-9]+' | sort | uniq -d                  # IDs duplicados: nada
-   grep -rhoE '\[\[[RDH]-[0-9]+\]\]' kb | tr -d '[]' | sort -u | while read id; do
-     ls kb/*/"$id"-*.md >/dev/null 2>&1 || echo "enlace roto: $id"; done  # roto: nada
-   grep -rnEi '(api[_-]?key|secret|token|passw(or)?d)[[:space:]]*[:=][[:space:]]*[^[:space:]]{8,}|sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{30,}' kb   # secretos: nada
+   ls kb/*/ | grep -oE '^[RDF]-[0-9]+' | sort | uniq -d                  # duplicate IDs: nothing
+   grep -rhoE '\[\[[RDF]-[0-9]+\]\]' kb | tr -d '[]' | sort -u | while read id; do
+     ls kb/*/"$id"-*.md >/dev/null 2>&1 || echo "broken link: $id"; done  # broken: nothing
+   grep -rnEi '(api[_-]?key|secret|token|passw(or)?d)[[:space:]]*[:=][[:space:]]*[^[:space:]]{8,}|sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{30,}' kb   # secret scan: nothing
    ```
-5. **Actualiza el grafo solo si cambió alguna nota atómica** (`R-`, `D-`, `H-`, `ficheros`, `glosario`, `historia`): invoca la skill `graphify` con `./kb --update`, que reextrae solo los ficheros cambiados (caché SHA256). Si el turno solo movió Hecho / En curso / Pendiente, basta reescribir el brief: se lee directo, no por el grafo. No pegues en el chat la salida de graphify.
-   - Si graphify falla o no está: no bloquees el cierre. Pon `grafo: desfasado` en el brief y reintenta al empezar la siguiente sesión.
-   - Notas cambiadas desde el último grafo: `find kb -name '*.md' ! -name 00-brief.md -newer "<grafo_json>"`.
-6. **Cierra**: escribe en el brief `checkpoint_sha: $H`, `sincronizado` (`date +%s`), `grafo: al_dia`. Responde con como mucho una línea: «✓ checkpoint y base actualizados».
+5. **Update the graph only if an atomic note changed** (`R-`, `D-`, `F-`, `files`, `glossary`, `history`): invoke the `graphify` skill with `./kb --update`, which re-extracts only the changed files (SHA256 cache). If the turn only moved Done / In progress / Pending, rewriting the brief is enough: it is read directly, not through the graph. Do not paste graphify's output into the chat.
+   - If graphify fails or is missing, do not block the close. Set `graph: stale` in the brief and retry at the start of the next session.
+   - Notes changed since the last graph: `find kb -name '*.md' ! -name 00-brief.md -newer "<graph_json>"`.
+6. **Close**: write `checkpoint_sha: $H`, `synced` (`date +%s`) and `graph: up_to_date` in the brief. Answer with at most one line: "✓ checkpoint and base updated".
 
-## Arranque: sesión nueva, tras compactar, /clear o --resume
+## Resuming: new session, after compaction, /clear or --resume
 
-Sustituye a la lectura completa de `checkpoint.md` de `checkpoint-md` mientras la base esté sincronizada. Orden estricto; para en cuanto tengas lo necesario:
+Replaces reading `checkpoint.md` in full while the base is synced. Strict order; stop as soon as you have what you need:
 
-1. **No leas el chat ni transcripts.**
-2. Si no existe `kb/00-brief.md`: no hay base. Si existe `checkpoint.md`, haz la preparación (punto 3); si no, trabaja normal y ofrece crearla.
-3. Lee `kb/00-brief.md` entero. Es lo único de lectura obligatoria.
-4. Comprueba el desfase: `head -6 checkpoint.md` (si pone `Estado: EN CURSO`, el turno anterior no se cerró) y el comando de la sincronización paso 1. Si está DESFASADA o EN CURSO: reconcilia como indica `checkpoint-md` (contrasta con `git status`/`git diff`) y sincroniza la base antes de seguir.
-5. Para lo que necesites saber, **pregunta al grafo** en vez de leer ficheros:
-   `graphify query "<pregunta concreta>" --budget 800 --graph <grafo_json>`
-   Para cadenas causales («¿por qué se decidió X?») añade `--dfs`; si tu versión lo admite, `graphify explain "<nota>"` y `graphify path "<A>" "<B>"`. Abre con Read **solo** las notas que devuelva la consulta.
-6. Si el grafo no está disponible: `grep -rn "<término>" kb/` (local y barato) antes de tocar `checkpoint.md`.
-7. `checkpoint.md` solo si la base está desfasada o necesitas una sección exacta; lee por secciones (`grep -n '^## ' checkpoint.md` y Read con `offset`/`limit`), no entero.
-8. Resume al usuario en 2-4 líneas lo que has entendido a partir del brief, pregunta solo por supuestos bloqueantes y continúa por *Próximo paso*.
+1. **Do not read the chat or transcripts.**
+2. If `kb/00-brief.md` does not exist there is no base. If `checkpoint.md` exists, run Setup (step 3); if not, work normally and offer to create one. With a checkpoint but no base, read the checkpoint in full.
+3. Read `kb/00-brief.md` in full. It is the only mandatory read.
+4. Check for drift: `head -6 checkpoint.md` (if it says `Status: IN PROGRESS`, the previous turn was not closed) and the sync command from step 1 above. If STALE or IN PROGRESS, reconcile (check against `git status`/`git diff`) and sync the base before continuing.
+5. For anything you need to know, **ask the graph** instead of reading files:
+   `graphify query "<specific question>" --budget 800 --graph <graph_json>`
+   For causal chains ("why was X decided?") add `--dfs`; if your version supports them, `graphify explain "<note>"` and `graphify path "<A>" "<B>"`. Open with Read **only** the notes the query returns.
+6. If the graph is unavailable: `grep -rn "<term>" kb/` (local and cheap) before touching `checkpoint.md`.
+7. Open `checkpoint.md` only if the base is stale or you need an exact section; read by section (`grep -n '^## ' checkpoint.md`, then Read with `offset`/`limit`), not whole.
+8. Whatever you read, check against the repository (`git status`/`git diff`, quick tests) that it reflects reality. If they disagree, reality wins and the file is corrected.
+9. Summarise to the user in 2-4 lines what you understood from the brief, ask only about blocking assumptions, and continue from *Next step*. Do not re-ask what the files already answer.
 
-Presupuesto de un arranque normal: brief + 3 consultas como mucho.
+Budget for a normal start: the brief plus at most 3 queries.
 
-## Cambio de tarea
+## Switching tasks
 
-Si `checkpoint-md` reemplaza el contenido por otra tarea, **no borres**: mueve `kb/` y su grafo a `.kb-archivo/<slug>-<fecha>/`, añádelo a `.graphifyignore` y crea una base nueva.
+If the checkpoint is replaced by a different task, **do not delete** the old base: move `kb/` and its graph to `.kb-archive/<slug>-<date>/`, add it to `.graphifyignore`, and create a new base.
 
-## Límites (sé claro con el usuario si pregunta)
+## Limits (be clear with the user if asked)
 
-- **Nada fuerza el cumplimiento.** Es un protocolo; el hook de graphify solo empuja hacia el grafo antes de Glob/Grep, y la regla `deny` no cubre Bash. En tareas muy largas puede diluirse: por eso el bloque de `CLAUDE.md`.
-- **El grafo de documentos gasta tokens al construirse** (graphify extrae el markdown con el modelo). Compensa porque solo se reextraen las notas cambiadas y cada arranque deja de releer el chat. Notas atómicas y pocas ediciones por turno mantienen ese coste bajo.
-- **Los comandos de graphify** (flags, ubicación de `graphify-out/`) se han tomado de su documentación pública y pueden cambiar entre versiones: ante la duda manda `graphify --help`.
-- **La calidad depende de las notas.** Si una nota es vaga, la consulta devolverá algo vago: pasa la prueba del arranque en frío de `checkpoint-md` también sobre `kb/00-brief.md`.
+- **Nothing forces compliance.** This is a protocol, not a mechanism: you can forget it, especially in very long tasks, and the optional graphify hook only nudges toward the graph before Glob/Grep. The `deny` rule does not cover shell reads. Once compaction dilutes this skill, the `CLAUDE.md` block above is what brings it back, so offer it (without editing anything unasked).
+- **Synthesis quality depends on you.** The cold-start test and checking against the repository are the defence against vague or outdated summaries.
+- **Interruptions**: when the user presses Esc you get no chance to write. This is mitigated by the plan saved at the start and detected at the next turn through `Status: IN PROGRESS`.
+- **The cadence is approximate**: you can only look at the clock between tool calls, and a long tool call delays the next check.
+- **The document graph costs tokens to build** (graphify extracts the markdown with the model). It pays off because only changed notes are re-extracted and every start stops rereading the chat. Atomic notes and few edits per turn keep that cost low.
+- **graphify's commands** (flags, location of `graphify-out/`) come from its public documentation and may change between versions: when in doubt, `graphify --help` wins.
+- **Quality depends on the notes.** A vague note makes a vague query result.
