@@ -2,7 +2,7 @@
 # PreToolUse: deny the first raw read of a session when a graph exists.
 # Mid-session PATH is reliable, so Python is fine here (unlike session-start).
 case "$0" in
-  */*|*\*) DIR="${0%[/\]*}" ;;
+  */*|*\\*) DIR="${0%[/\\]*}" ;;
   *) DIR="." ;;
 esac
 for py in python3 python; do
