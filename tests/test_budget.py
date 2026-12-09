@@ -48,9 +48,10 @@ def test_measure_counts_characters_of_each_description(tmp_path):
     assert (r.skill_count, r.total_description_chars) == (2, 16)
 
 
-def test_measure_counts_description_only(tmp_path):
-    _skill(tmp_path, "a", "name: a\ndescription: hello\nwhen_to_use: world!")
-    assert measure_always_on(tmp_path).per_skill == {"a": 5}
+def test_when_to_use_is_rejected_not_silently_ignored(tmp_path):
+    _skill(tmp_path, "a", "name: a\ndescription: hello\nwhen_to_use: " + "w" * 2000)
+    with pytest.raises(ValueError, match="when_to_use"):
+        measure_always_on(tmp_path)
 
 
 def test_metadata_block_does_not_break_measurement(tmp_path):

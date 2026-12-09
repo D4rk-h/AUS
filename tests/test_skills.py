@@ -154,3 +154,35 @@ def test_parse_frontmatter_accepts_indented_blocks_under_other_keys(tmp_path):
     f.write_text("---\nname: x\nmetadata:\n  a: b\ndescription: foo\n  bar\n---\n", encoding="utf-8")
     with pytest.raises(ValueError, match="SKILL.md"):
         parse_frontmatter(f)
+
+
+@pytest.mark.parametrize("sep", ["\x85", "\u2028", "\x0b", "\x0c", "\x1c"])
+def test_parse_frontmatter_does_not_split_on_non_yaml_line_breaks(tmp_path, sep):
+    f = tmp_path / "SKILL.md"
+    desc = "hello" + sep + "x" * 2000
+    f.write_text(f"---\nname: x\ndescription: {desc}\n---\n", encoding="utf-8", newline="")
+    try:
+        got = parse_frontmatter(f)["description"]
+    except ValueError:
+        return
+    assert len(got) == len(desc)
+
+
+def test_parse_frontmatter_still_handles_crlf(tmp_path):
+    f = tmp_path / "SKILL.md"
+    f.write_text("---\r\nname: x\r\ndescription: hello\r\n---\r\n", encoding="utf-8", newline="")
+    assert parse_frontmatter(f) == {"name": "x", "description": "hello"}
+
+
+def test_parse_frontmatter_rejects_when_to_use(tmp_path):
+    f = tmp_path / "SKILL.md"
+    f.write_text("---\nname: x\ndescription: short\nwhen_to_use: " + "y" * 2000 + "\n---\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="when_to_use"):
+        parse_frontmatter(f)
+
+
+def test_indented_terminator_is_not_a_terminator(tmp_path):
+    f = tmp_path / "SKILL.md"
+    f.write_text("---\nname: x\ndescription: short\n  ---\n", encoding="utf-8")
+    with pytest.raises(ValueError):
+        parse_frontmatter(f)
