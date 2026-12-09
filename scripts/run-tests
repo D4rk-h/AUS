@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Run the whole suite: pytest, then the shell cases. Non-zero if either fails.
+cd "$(dirname "$0")/.." || exit 1
+status=0
+python -m pytest tests -q || status=1
+bash tests/test_session_start.sh || status=1
+exit $status
