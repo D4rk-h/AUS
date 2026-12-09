@@ -1,3 +1,7 @@
+import re
+
+import pytest
+
 from conftest import SKILLS_DIR
 from eval.frontmatter import parse_frontmatter
 
@@ -23,29 +27,105 @@ def test_description_is_a_real_trigger_within_the_cap():
         assert trigger in desc.lower()
 
 
+@pytest.mark.parametrize("marker", [">", ">-", "|", "|-", ""])
+def test_parse_frontmatter_rejects_multiline_values(tmp_path, marker):
+    f = tmp_path / "SKILL.md"
+    f.write_text(f"---\nname: x\ndescription: {marker}\n  long folded text\n---\n", encoding="utf-8")
+    with pytest.raises(ValueError):
+        parse_frontmatter(f)
+
+
 def test_parse_frontmatter_handles_quoted_and_plain_scalars(tmp_path):
     f = tmp_path / "SKILL.md"
     f.write_text('---\nname: "quoted"\ndescription: plain: text here\n---\n# body\n', encoding="utf-8")
     assert parse_frontmatter(f) == {"name": "quoted", "description": "plain: text here"}
 
 
+def _kb_body():
+    return (SKILLS_DIR / "knowledge-base" / "SKILL.md").read_text(encoding="utf-8")
+
+
 def test_knowledge_base_states_the_protocol_it_needs_to_stand_alone():
-    body = (SKILLS_DIR / "knowledge-base" / "SKILL.md").read_text(encoding="utf-8")
-    for required in ("cold-start", "escalation", "superseded", "never the chat", "secret"):
-        assert required.lower() in body.lower()
+    body = _kb_body()
+    low = body.lower()
+    # cold-start test and golden rule
+    assert "the cold-start test" in low
+    assert "never the chat" in low
+    # the four layers, in order
+    layers = [body.index(row) for row in ("| Chat |", "| `checkpoint.md` |", "| `kb/` |", "| `graphify-out/` |")]
+    assert layers == sorted(layers)
+    # source precedence
+    assert "the real repository > `checkpoint.md` > `kb/`" in body
+    # escalation ladder, in order, ending with one question to the user
+    ladder = body.index("escalation ladder")
+    steps = [body.index(s, ladder) for s in ("`kb/00-brief.md`", "`graphify query`", "the specific note",
+                                             "a specific section of `checkpoint.md`", "**one** precise question")]
+    assert steps == sorted(steps)
+    # superseded notes are never deleted
+    assert "never delete" in low and "`superseded`" in body
+    # the secret scan itself, not just the word
+    assert "sk-[A-Za-z0-9]{20,}" in body and "ghp_[A-Za-z0-9]{30,}" in body
 
 
-def test_no_skill_names_a_language_or_framework():  # spec G4
-    banned = ("python", "javascript", "typescript", "java ", "rust", "golang",
-              "react", "django", "spring", "hexagonal", "mvc")
+# Spec G4: no prescribing a language or framework for the user's project.
+# Tools AUS itself requires are allowed.
+ALLOWED_TOOLS = ("graphify", "uv", "pip", "bash", "powershell")
+_BANNED_ANY_CASE = (r"python", r"javascript", r"typescript", r"java", r"rust", r"golang", r"kotlin",
+                    r"node\.?js", r"next\.?js", r"react", r"django", r"flask", r"fastapi", r"spring",
+                    r"angular", r"vue", r"laravel", r"hexagonal", r"mvc", r"c#", r"\.NET")
+_BANNED_CAPITALISED = (r"Ruby", r"Rails", r"Swift", r"Go")  # ordinary words when lowercase
+_FILE_EXT = r"\.(?:py|js|ts|tsx|jsx|rs|go|rb|java|kt|cs|swift|php)\b"
+
+
+def _language_hits(text):
+    for tool in ALLOWED_TOOLS:
+        text = re.sub(rf"\b{re.escape(tool)}\b", " ", text, flags=re.I)
+    hits = [w for w in _BANNED_ANY_CASE if re.search(rf"(?<![\w]){w}(?![\w])", text, re.I)]
+    hits += [w for w in _BANNED_CAPITALISED if re.search(rf"\b{w}\b(?! step| to\b)", text)]
+    hits += re.findall(_FILE_EXT, text)
+    return hits
+
+
+def test_language_lint_is_strong_enough_to_catch_real_violations():
+    for bad in ("Use Django here", "write it in Flask", "a Rails app", "in C# or Go", "a .NET service",
+                "src/db.py", "Next.js", "use Rust"):
+        assert _language_hits(bad), bad
+    for ok in ("trust the robust reaction", "uv tool install graphifyy", "pip install", "Go to the next step",
+               "frustrating", "a springboard"):
+        assert not _language_hits(ok), ok
+
+
+def test_no_skill_names_a_language_or_framework():
     for path in _skill_files():
-        body = path.read_text(encoding="utf-8").lower()
-        assert not [w for w in banned if w in body]
+        assert not _language_hits(path.read_text(encoding="utf-8")), path
+
+
+_HOOK_CLAIM = re.compile(r"\bhooks?\b.{0,20}\b(guarantee[sd]?|enforce[sd]?|ensure[sd]?|inject[sd]?|will)\b|sessionstart")
+
+
+def test_hook_claim_pattern_catches_what_it_should():
+    for bad in ("the hook guarantees it", "Hooks inject the brief", "a hook will run", "hooks enforce this",
+                "the SessionStart hook loads the brief"):
+        assert _HOOK_CLAIM.search(bad.lower()), bad
+    assert not _HOOK_CLAIM.search("the optional graphify hook only nudges toward the graph")
 
 
 def test_no_skill_claims_a_hook_enforces_it():
-    # spec C7/§7.6: skills must read as complete advice with no hooks running
+    # spec C7/section 7.6: skills must read as complete advice with no hooks running
     for path in _skill_files():
-        body = path.read_text(encoding="utf-8").lower()
-        assert "the hook guarantees" not in body
-        assert "the hook will" not in body
+        assert not _HOOK_CLAIM.search(path.read_text(encoding="utf-8").lower()), path
+
+
+def test_knowledge_base_admits_nothing_forces_compliance():
+    body = _kb_body().lower()
+    assert "nothing forces you to follow this" in body
+    assert "nothing forces compliance" in body
+
+
+def test_claude_md_block_restores_both_checkpoint_and_kb_discipline():
+    body = _kb_body()
+    block = body[body.index("## Checkpoint and knowledge base"):]
+    block = block[:block.index("```")]
+    for needed in ("Status: IN PROGRESS", "Status: CLOSED", "every 2 min", "every 1 min",
+                   "If `kb/` exists", "kb/00-brief.md", "graphify query"):
+        assert needed in block, needed

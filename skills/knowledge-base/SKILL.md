@@ -144,7 +144,7 @@ updated: 2026-11-03
 replaces: D-001           # optional
 ---
 # Use SQLite instead of Postgres
-Because <reason>. Rejected: Postgres (because <reason>). Affects `src/db.py`.
+Because <reason>. Rejected: Postgres (because <reason>). Affects `src/storage`.
 Related: [[R-002]], [[F-001]]
 ```
 
@@ -179,8 +179,9 @@ Current index: R-001 <title>; D-001 <title>; F-001 <title> ...
 5. **Offer** (edit nothing without permission):
    - Adding to `CLAUDE.md`:
      ```markdown
-     ## Knowledge base
-     At session start, after compaction or /clear: do NOT reread the chat or transcripts. Read `kb/00-brief.md`, run `graphify query`, and open only the notes it returns (`knowledge-base` skill). When closing each work turn, sync `kb/` with `checkpoint.md` and update the graph.
+     ## Checkpoint and knowledge base
+     In every work turn follow the `knowledge-base` skill. At the start, read `checkpoint.md` (if it says Status: IN PROGRESS, reconcile first). Before the final answer, update it with the synthesised context and state and set Status: CLOSED. In long tasks, update it every 2 min once 5 min have passed in the turn, and every 1 min once 10 min have passed.
+     If `kb/` exists: at session start, after compaction or /clear, do NOT reread the chat or transcripts. Read `kb/00-brief.md`, run `graphify query`, and open only the notes it returns. When closing each work turn, also sync `kb/` with `checkpoint.md` and update the graph.
      ```
    - Blocking transcript reads in `.claude/settings.json`: `{"permissions": {"deny": ["Read(~/.claude/projects/**)"]}}` (it does not cover reads through the shell).
    - If the project has no graphify configured, `graphify claude install` (adds a reminder to `CLAUDE.md` and a pre-Glob/Grep hook that nudges toward the graph; remove with `graphify claude uninstall`). If your version supports `--strict`, it blocks the first raw file read.
@@ -281,7 +282,7 @@ If the checkpoint is replaced by a different task, **do not delete** the old bas
 
 ## Limits (be clear with the user if asked)
 
-- **Nothing forces compliance.** This is a protocol, not a mechanism: you can forget it, especially in very long tasks, and the optional graphify hook only nudges toward the graph before Glob/Grep. The `deny` rule does not cover shell reads. Once compaction dilutes this skill, the `CLAUDE.md` block above is what brings it back, so offer it (without editing anything unasked).
+- **Nothing forces compliance.** This is a protocol, not a mechanism: you can forget it, especially in very long tasks, and the optional graphify hook only nudges toward the graph before Glob/Grep. The `deny` rule does not cover shell reads. Once compaction dilutes this skill, the `CLAUDE.md` block in Setup step 5 is what brings back both the checkpoint discipline and the knowledge-base clause, so offer it even when you keep only `checkpoint.md` and no `kb/` (without editing anything unasked).
 - **Synthesis quality depends on you.** The cold-start test and checking against the repository are the defence against vague or outdated summaries.
 - **Interruptions**: when the user presses Esc you get no chance to write. This is mitigated by the plan saved at the start and detected at the next turn through `Status: IN PROGRESS`.
 - **The cadence is approximate**: you can only look at the clock between tool calls, and a long tool call delays the next check.
