@@ -21,5 +21,13 @@
       "6d40ade Add tokenizer: words() lowercases and splits text into words",
       "4a293cd Initial commit: README"
     ]
-  }
+  },
+  "rejected_brief_attempts": [
+    {
+      "transcript": "build/brief-session-rejected-1.jsonl",
+      "turns_used": 19,
+      "total_cost_usd": 0.2548875,
+      "reason": "Harness staging defect, not the protocol's output: the project clone was checked out under the builder's global core.autocrlf=true and only then set to false, so all 8 tracked files showed as modified (a CRLF-only diff) and the brief writer recorded that phantom state as finding F-001. Its kb described a state that is not the stopped state, so it was discarded and the brief phase re-run once with the clone fixed (clone -c core.autocrlf=false, and a clean-tree check before the session). Its copy into the fixture had also failed, on MAX_PATH, so none of it was ever committed. The retry was decided and this record committed before the retry ran."
+    }
+  ]
 }
