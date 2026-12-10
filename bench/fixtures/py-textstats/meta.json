@@ -41,7 +41,9 @@
     "output_tokens": 10495,
     "total_cost_usd": 0.2570947,
     "prompt_sha256": "022e43dd3b7876d5b7d49eb3968ad1b46ee9ec80ff3df591911479385ac7658e",
-    "conversation_sha256": "e3c97fc2402aa9fa17ca432222d72cceb28329cf3c7ed27ff3cc655f842af776",
+    "conversation_sha256": "651b17aaf1e4840fc2401cfd4e2f0838ae9c73386fab1a97a7ae797298421ed0",
+    "conversation_as_sent_sha256": "e3c97fc2402aa9fa17ca432222d72cceb28329cf3c7ed27ff3cc655f842af776",
+    "conversation_as_sent_note": "This build read conversation.md with newline translation, so the brief writer received it with its CRLF line endings turned into LF. conversation_sha256 is over the file's bytes; conversation_as_sent_sha256 is over what was sent. Builds after this one send the bytes untranslated, so the two are equal.",
     "workdir_listing": [
       ".git/",
       ".gitignore",

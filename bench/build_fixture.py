@@ -1,4 +1,12 @@
-"""Build a benchmark fixture from real, stopped work, blind by construction.
+"""Build a benchmark fixture from real, stopped work, with the answer key kept from the brief writer.
+
+What is guaranteed, and no more: the answer key (expected.md) is committed before the
+brief session runs and is ABSENT from its workdir, and the session's transcript is
+audited afterwards. That is not a sandbox: the session has unsandboxed Bash and the
+real home directory (including other sessions' transcripts) on the same disk. The
+audit (bench.fixtures.paths_outside) fails the build if any tool input names a path
+outside the project or the staged plugin, so a route out would have to leave a trace
+in the transcript to be used, and every transcript is kept in the fixture.
 
 How a scenario is built is the benchmark's main fairness control: if the brief AUS
 reads was written by something that knew the answer, the result is invalid in a way
@@ -25,11 +33,13 @@ between them, and the order is the control:
      follow the `aus:knowledge-base` skill, whose bootstrap exception lets it
      synthesise from the conversation exactly as it would for a real user. What it
      writes (checkpoint.md, kb/, and graphify-out/ if it builds a graph) is copied
-     into the fixture UNEDITED. Its transcript is audited: if it so much as names
-     expected.md, the build fails and nothing is copied.
+     into the fixture UNEDITED. Its transcript is audited: if any tool input names a
+     path outside the project or the plugin copy, or the transcript names
+     expected.md or bench/fixtures anywhere, the build fails and nothing is copied.
 
-  4. Commit the kb/ in a separate commit, so `commit_time(expected.md) <
-     commit_time(kb)` is true for the right reason.
+  4. Commit the kb/ in a separate commit. `check_build_order` then holds: expected.md's
+     last commit precedes, by time and by ancestry, the first commit of kb/,
+     checkpoint.md and graphify-out/.
 
 Both prompts are constants in this file, committed before any fixture was built, so
 they are fixed in advance rather than written knowing what the work session did.
@@ -50,7 +60,7 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-from bench.fixtures import commit_time, load_fixture
+from bench.fixtures import commit_time, load_fixture, paths_outside
 from bench.runner import run_arm
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -142,8 +152,10 @@ def _path_variants(p: Path) -> list[str]:
     return sorted(out, key=len, reverse=True)
 
 
-def _scrubber(workdir: Path):
+def _scrubber(workdir: Path, plugin: Path | None = None):
     pairs = [(v, "<project>") for v in _path_variants(workdir)]
+    if plugin is not None:
+        pairs += [(v, "<plugin>") for v in _path_variants(plugin)]
     pairs += [(v, "~") for v in _path_variants(Path.home())]
     patterns = [(re.compile(re.escape(v), re.IGNORECASE), r) for v, r in pairs]
 
@@ -345,7 +357,10 @@ def _require_committed_answer_key(fixture: Path) -> None:
 def cmd_brief(fixture_id: str, keep: bool) -> None:
     fixture = FIXTURES_DIR / fixture_id
     _require_committed_answer_key(fixture)
-    conversation = (fixture / "conversation.md").read_text(encoding="utf-8")
+    # Bytes, decoded without newline translation: the brief writer must receive exactly
+    # the bytes the Oracle will, and the recorded hash must verify against the file.
+    conversation_bytes = (fixture / "conversation.md").read_bytes()
+    conversation = conversation_bytes.decode("utf-8")
 
     stage = Path(tempfile.mkdtemp(prefix="aus-bench-"))
     project = stage / "project"
@@ -369,9 +384,15 @@ def cmd_brief(fixture_id: str, keep: bool) -> None:
     prompt = BRIEF_PROMPT.format(conversation=conversation)
     started = _now()
     run = run_arm(project, prompt, turns=BRIEF_TURNS, plugin_root=plugin, timeout_s=TIMEOUT_S)
-    scrub = _scrubber(project)
+    scrub = _scrubber(project, plugin)
     events = scrub(run.transcript)
     _write_jsonl(Path(tempfile.gettempdir()) / f"aus-bench-{fixture_id}-brief.jsonl", events)
+
+    outside = paths_outside(run.transcript, _path_variants(project) + _path_variants(plugin))
+    if outside:
+        raise SystemExit(f"the brief session's tool inputs name paths outside its workdir: {outside}. "
+                         f"The build is not shown blind; nothing was copied. A false alarm (for "
+                         f"example `cd kb` then `..`) needs a person to read the transcript: {project}")
 
     raw = json.dumps(run.transcript, ensure_ascii=False).replace("\\\\", "/").replace("\\", "/")
     for leak in ("expected.md", "bench/fixtures"):
@@ -399,7 +420,7 @@ def cmd_brief(fixture_id: str, keep: bool) -> None:
     meta["aus_commit_at_brief"] = _aus_head()
     meta["brief_session"] = {
         **_session_record(run, _sha256(BRIEF_PROMPT), started),
-        "conversation_sha256": _sha256(conversation),
+        "conversation_sha256": hashlib.sha256(conversation_bytes).hexdigest(),
         "workdir_listing": listing,
         "plugin_staged": list(PLUGIN_PARTS),
         "wrote": _listing(project),

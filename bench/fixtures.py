@@ -39,6 +39,8 @@ _BUNDLE_HEADERS = (b"# v2 git bundle\n", b"# v3 git bundle\n")
 _CLAUDE_MD = re.compile(r"(^|/)CLAUDE(\.local)?\.md$", re.IGNORECASE)
 _SECTION = re.compile(r"^##\s+(.+?)\s*$")
 _BULLET = re.compile(r"^\s*[-*]\s+`([^`]+)`")
+_ANY_BULLET = re.compile(r"^\s*[-*]\s+")
+_KEY_SECTIONS = ("files", "commands")
 
 
 @dataclass(frozen=True)
@@ -73,15 +75,20 @@ def _read_text(path: Path) -> str:
 def _parse_expected(path: Path) -> Expected:
     sections: dict[str, list[str]] = {}
     current = None
-    for line in _read_text(path).splitlines():
+    for n, line in enumerate(_read_text(path).splitlines(), 1):
         m = _SECTION.match(line)
         if m:
             current = m.group(1).strip().lower()
             sections.setdefault(current, [])
             continue
+        if current not in _KEY_SECTIONS or not _ANY_BULLET.match(line):
+            continue
         b = _BULLET.match(line)
-        if b and current is not None:
-            sections[current].append(b.group(1).strip())
+        if not b:
+            # Dropping it would silently truncate the grader's answer key.
+            raise ValueError(f"{path}:{n}: a `## {current.title()}` bullet must be a `backticked` "
+                             f"entry: {line.strip()!r}")
+        sections[current].append(b.group(1).strip())
     files = sections.get("files", [])
     if not files:
         raise ValueError(f"{path} has no `## Files` section with at least one `path` bullet")
@@ -195,3 +202,115 @@ def commit_time(path: Path) -> int:
     if not stamp:
         raise ValueError(f"no commit touches {path}: it is untracked")
     return int(stamp)
+
+
+# ---------------------------------------------------------------- build evidence
+
+def _history(path: Path) -> list[tuple[str, int]]:
+    """(sha, committer time) of every commit touching `path`, newest first."""
+    path = Path(path)
+    real = path.resolve()
+    cwd = real if real.is_dir() else real.parent
+    if not cwd.is_dir():
+        raise ValueError(f"no such path: {path}")
+    out = _git(["log", "--format=%H %ct", "--", str(real)], cwd=cwd)
+    if out.returncode != 0:
+        raise ValueError(f"git log failed for {path}: {out.stderr.strip()}")
+    rows = [line.split() for line in out.stdout.splitlines() if line.strip()]
+    if not rows:
+        raise ValueError(f"no commit touches {path}: it is untracked")
+    return [(sha, int(t)) for sha, t in rows]
+
+
+def check_build_order(fixture: Path) -> None:
+    """Raise unless the answer key was final before the brief writer's output existed.
+
+    The bound is the LAST commit of expected.md against the FIRST commit of each
+    thing the brief session wrote: kb/, checkpoint.md, and graphify-out/ when
+    present. Comparing last against last would pass a kb written first and touched
+    again after the answer key. Both time and ancestry are checked, because %ct is
+    rewritten by a rebase and can be set by hand; ancestry cannot be faked without
+    rewriting the history itself."""
+    fixture = Path(fixture)
+    key = fixture / "expected.md"
+    key_sha, key_t = _history(key)[0]
+    parts = [fixture / "kb", fixture / "checkpoint.md"]
+    if (fixture / "graphify-out").exists():
+        parts.append(fixture / "graphify-out")
+    for part in parts:
+        if not part.exists():
+            raise ValueError(f"brief output missing: {part}")
+        first_sha, first_t = _history(part)[-1]
+        if not key_t < first_t:
+            raise ValueError(f"{part} was first committed at {first_t}, not after {key}'s last "
+                             f"commit at {key_t}: the brief may have been written knowing the answer")
+        anc = _git(["merge-base", "--is-ancestor", key_sha, first_sha], cwd=fixture)
+        if first_sha == key_sha or anc.returncode != 0:
+            raise ValueError(f"{key}'s last commit {key_sha[:10]} is not a strict ancestor of "
+                             f"{part}'s first commit {first_sha[:10]}")
+
+
+_PATH_KEYS = ("file_path", "path", "notebook_path")
+_DEVICES = ("/dev/null", "/dev/stdout", "/dev/stderr", "/dev/stdin")
+_INSIDE = "\x00INSIDE\x00"
+_WIN_ABS = re.compile(r"(?<![\w])[A-Za-z]:[\\/][^\s\"'|;&<>)`]*")
+_POSIX_ABS = re.compile(r"(?:^|(?<=[\s\"'=(<>;|&`]))/[A-Za-z0-9._-]+(?:/[^\s\"'|;&<>)`]*)?", re.M)
+_HOME = re.compile(r"(?<![\w])~(?=[/\\\s\"']|$)|\$\{?HOME\b|%USERPROFILE%|\$env:USERPROFILE",
+                   re.I | re.M)
+_PARENT = re.compile(r"(?<![\w.])\.\.(?=[/\\\s\"';&|)]|$)", re.M)
+
+
+def _mask_inside(text: str, inside: list[str]) -> str:
+    for prefix in sorted(inside, key=len, reverse=True):
+        for form in {prefix, prefix.replace("\\", "/")}:
+            text = re.sub(re.escape(form), _INSIDE, text, flags=re.I)
+    return text
+
+
+def _outside_in_shell(command: str) -> list[str]:
+    found = []
+    for pat in (_WIN_ABS, _POSIX_ABS, _HOME, _PARENT):
+        found += [m.group(0) for m in pat.finditer(command)]
+    return [f for f in found if f not in _DEVICES]
+
+
+def _outside_as_path(value: str) -> list[str]:
+    if value.startswith(_INSIDE):
+        return []
+    if _WIN_ABS.match(value) or value.startswith(("/", "\\", "~", "$")):
+        return [value]
+    parts = re.split(r"[\\/]+", value)
+    depth = 0
+    for seg in parts:
+        depth += -1 if seg == ".." else (0 if seg in ("", ".") else 1)
+        if depth < 0:
+            return [value]
+    return []
+
+
+def paths_outside(events: list[dict], inside: list[str]) -> list[str]:
+    """Every path a session's tool inputs name outside the allowed roots.
+
+    `inside` are the allowed prefixes as they appear in the transcript (absolute
+    paths at build time, `<project>` and `<plugin>` in a stored, scrubbed one).
+    Checked: the path arguments of file tools (and Glob's pattern), and the whole
+    Bash command line for absolute paths, home references and `..`. File CONTENT
+    (Write's content, Edit's strings) is data, not an access, and is not scanned.
+    A Bash heredoc body is scanned like the rest of the command: stricter, and a
+    false alarm fails the build loudly for a person to look at, never silently."""
+    hits = []
+    for e in events:
+        if e.get("type") != "assistant":
+            continue
+        for block in (e.get("message") or {}).get("content") or []:
+            if not isinstance(block, dict) or block.get("type") != "tool_use":
+                continue
+            name, inp = block.get("name"), block.get("input") or {}
+            if name == "Bash":
+                hits += _outside_in_shell(_mask_inside(str(inp.get("command", "")), inside))
+                continue
+            keys = list(_PATH_KEYS) + (["pattern"] if name == "Glob" else [])
+            for key in keys:
+                if isinstance(inp.get(key), str):
+                    hits += _outside_as_path(_mask_inside(inp[key], inside))
+    return hits

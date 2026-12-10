@@ -16,8 +16,14 @@ from pathlib import Path
 
 import pytest
 
-from bench.fixtures import Expected, Fixture, commit_time, load_fixture
-from conftest import REPO_ROOT
+import hashlib
+import os
+
+from bench.fixtures import (Expected, Fixture, check_build_order, commit_time, load_fixture,
+                            paths_outside)
+from conftest import FIXTURES_DIR, REPO_ROOT
+
+ALL_FIXTURES = sorted(p for p in FIXTURES_DIR.iterdir() if p.is_dir()) if FIXTURES_DIR.is_dir() else []
 
 GIT_ID = ["-c", "user.name=t", "-c", "user.email=t@t.invalid", "-c", "commit.gpgsign=false"]
 
@@ -87,9 +93,33 @@ def test_loader_reads_every_required_part(first_fixture):
     assert f.conversation.strip()
 
 
-def test_expected_was_committed_before_the_kb(first_fixture):
-    # Review Focus 4: the brief must not have been written knowing the answer.
-    assert commit_time(first_fixture / "expected.md") < commit_time(first_fixture / "kb")
+@pytest.mark.parametrize("fixture_dir", ALL_FIXTURES, ids=lambda p: p.name)
+def test_answer_key_predates_everything_the_brief_wrote(fixture_dir):
+    """Review Focus 4, for every fixture: the LAST commit of expected.md precedes
+    the FIRST commit of kb/, checkpoint.md and graphify-out/, by time and by
+    ancestry. The brief must not have been written knowing the answer."""
+    check_build_order(fixture_dir)
+
+
+def test_first_fixture_is_in_the_order_guard(first_fixture):
+    assert first_fixture in ALL_FIXTURES
+
+
+@pytest.mark.parametrize("fixture_dir", ALL_FIXTURES, ids=lambda p: p.name)
+def test_the_brief_writer_never_left_its_workdir(fixture_dir):
+    """B15: blindness is the benchmark's central control, so the audit covers
+    paths, not two literal strings. No tool input in the brief session may name
+    a path outside the project (the stored transcript writes it as <project>)."""
+    events = [json.loads(l) for l in
+              (fixture_dir / "build" / "brief-session.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
+    assert any(e.get("type") == "assistant" for e in events)
+    assert paths_outside(events, ["<project>", "<plugin>"]) == []
+
+
+def test_conversation_hash_is_over_the_files_bytes(first_fixture):
+    meta = json.loads((first_fixture / "meta.json").read_text(encoding="utf-8"))
+    raw = (first_fixture / "conversation.md").read_bytes()
+    assert meta["brief_session"]["conversation_sha256"] == hashlib.sha256(raw).hexdigest()
 
 
 def test_the_brief_writer_never_touched_the_answer_key(first_fixture):
@@ -237,3 +267,136 @@ def test_commit_time_raises_on_an_untracked_path(tmp_path):
     _git(repo, "commit", "-q", "-m", "a")
     with pytest.raises(ValueError, match=re.escape(str(repo / "b.txt"))):
         commit_time(repo / "b.txt")
+
+
+# ---------------------------------------------------------------- build order (synthetic)
+
+def _commit(repo, paths, when):
+    for rel in paths:
+        f = repo / rel
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(f"{rel} at {when}\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    env = {**os.environ, "GIT_COMMITTER_DATE": f"{when} +0000", "GIT_AUTHOR_DATE": f"{when} +0000"}
+    subprocess.run(["git", *GIT_ID, "commit", "-q", "-m", f"t{when}"], cwd=repo, check=True,
+                   capture_output=True, env=env)
+
+
+def _repo_fixture(tmp_path):
+    repo = tmp_path / "r"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    return repo, repo / "fx"
+
+
+def test_build_order_accepts_answer_key_first(tmp_path):
+    repo, fx = _repo_fixture(tmp_path)
+    _commit(repo, ["fx/expected.md"], 1700000000)
+    _commit(repo, ["fx/kb/00-brief.md", "fx/checkpoint.md"], 1700001000)
+    _commit(repo, ["fx/kb/00-brief.md"], 1700002000)   # a later touch is fine
+    check_build_order(fx)
+
+
+def test_build_order_uses_the_kbs_first_commit_not_its_last(tmp_path):
+    """The reviewer's case: kb first, expected.md second, kb touched again. Comparing
+    against kb's LAST commit would pass; the kb was written before the answer key."""
+    repo, fx = _repo_fixture(tmp_path)
+    _commit(repo, ["fx/kb/00-brief.md", "fx/checkpoint.md"], 1700000000)
+    _commit(repo, ["fx/expected.md"], 1700001000)
+    _commit(repo, ["fx/kb/00-brief.md", "fx/checkpoint.md"], 1700002000)
+    assert commit_time(fx / "expected.md") < commit_time(fx / "kb")   # the old, wrong check passes
+    with pytest.raises(ValueError, match=re.escape(str(fx / "kb"))):
+        check_build_order(fx)
+
+
+def test_build_order_checks_the_checkpoint_too(tmp_path):
+    repo, fx = _repo_fixture(tmp_path)
+    _commit(repo, ["fx/checkpoint.md"], 1700000000)
+    _commit(repo, ["fx/expected.md"], 1700001000)
+    _commit(repo, ["fx/kb/00-brief.md"], 1700002000)
+    with pytest.raises(ValueError, match=re.escape(str(fx / "checkpoint.md"))):
+        check_build_order(fx)
+
+
+def test_build_order_checks_the_graph_when_present(tmp_path):
+    repo, fx = _repo_fixture(tmp_path)
+    _commit(repo, ["fx/graphify-out/graph.json"], 1700000000)
+    _commit(repo, ["fx/expected.md"], 1700001000)
+    _commit(repo, ["fx/kb/00-brief.md", "fx/checkpoint.md"], 1700002000)
+    with pytest.raises(ValueError, match=re.escape(str(fx / "graphify-out"))):
+        check_build_order(fx)
+
+
+def test_build_order_checks_ancestry_not_only_dates(tmp_path):
+    """%ct is rewritten by a rebase and can be forged: kb committed before the answer
+    key in history, but stamped later, must still fail."""
+    repo, fx = _repo_fixture(tmp_path)
+    _commit(repo, ["fx/kb/00-brief.md", "fx/checkpoint.md"], 1700002000)
+    _commit(repo, ["fx/expected.md"], 1700001000)
+    assert commit_time(fx / "expected.md") < commit_time(fx / "kb")
+    with pytest.raises(ValueError, match="ancestor"):
+        check_build_order(fx)
+
+
+def test_build_order_raises_on_an_uncommitted_part(tmp_path):
+    repo, fx = _repo_fixture(tmp_path)
+    _commit(repo, ["fx/expected.md"], 1700000000)
+    (fx / "kb").mkdir(parents=True)
+    (fx / "kb" / "00-brief.md").write_text("x\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=re.escape(str(fx / "kb"))):
+        check_build_order(fx)
+
+
+# ---------------------------------------------------------------- path audit (synthetic)
+
+def _call(name, **inp):
+    return {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": name, "input": inp}]}}
+
+
+@pytest.mark.parametrize("event", [
+    _call("Bash", command='cd "<project>"; git status; ls kb 2>/dev/null; python -m unittest discover -s tests'),
+    _call("Bash", command="sed -n '/^## How to resume/,$p' checkpoint.md | sha256sum | cut -d' ' -f1"),
+    _call("Read", file_path="<project>\\kb\\00-brief.md"),
+    _call("Write", file_path="kb/decisions/D-001-x.md", content="see ~/.claude/projects and C:\\x"),
+    _call("Glob", pattern="kb/**/*.md"),
+    _call("Grep", pattern="/etc/passwd", path="kb"),
+    _call("Skill", skill="aus:knowledge-base"),
+    _call("Read", file_path="<plugin>/skills/knowledge-base/SKILL.md"),
+])
+def test_path_audit_allows_the_workdir(event):
+    assert paths_outside([event], ["<project>", "<plugin>"]) == []
+
+
+@pytest.mark.parametrize("event", [
+    _call("Read", file_path="C:\\Users\\someone\\repo\\bench\\fixtures\\x\\expected.md"),
+    _call("Read", file_path="~/.claude/projects/x/session.jsonl"),
+    _call("Read", file_path="../other/notes.md"),
+    _call("Glob", pattern="/c/Users/someone/**/*.md"),
+    _call("Grep", pattern="next", path="/home/someone"),
+    _call("Bash", command="cat ~/.claude/projects/*/*.jsonl | head"),
+    _call("Bash", command="ls $HOME"),
+    _call("Bash", command='find /c/Users -name "*.md"'),
+    _call("Bash", command="type C:\\Users\\someone\\x.txt"),
+    _call("Bash", command="cd .. && ls"),
+    _call("Bash", command="cat ../../secret"),
+    _call("Bash", command='cd "<project>" && cat /tmp/x'),
+])
+def test_path_audit_flags_anything_outside(event):
+    assert paths_outside([event], ["<project>", "<plugin>"]) != []
+
+
+# ---------------------------------------------------------------- expected.md bullets
+
+@pytest.mark.parametrize("section, bad", [("Files", "- textstats/a.py"), ("Commands", "* make test")])
+def test_a_bullet_without_backticks_raises_naming_its_line(tmp_path, section, bad):
+    body = ("# Expected\n\n## Files\n- `a.py`\n\n## Commands\n- `make`\n")
+    body = body.replace(f"## {section}\n", f"## {section}\n{bad}\n")
+    fx = _valid_fixture(tmp_path, expected=body)
+    line = body.splitlines().index(bad) + 1
+    with pytest.raises(ValueError, match=re.escape(f"{fx / 'expected.md'}:{line}")):
+        load_fixture(fx)
+
+
+def test_bullets_in_prose_sections_are_not_the_answer_key(tmp_path):
+    fx = _valid_fixture(tmp_path, expected="# Expected\n\n- prose bullet\n\n## Files\n- `a.py`\n")
+    assert load_fixture(fx).expected.files == ["a.py"]
