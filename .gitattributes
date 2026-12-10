@@ -1,0 +1,10 @@
+# Hook scripts run under bash and the polyglot wrapper is parsed by cmd and
+# bash alike: a CRLF checkout breaks both. Keep LF everywhere they live.
+hooks/session-start text eol=lf
+hooks/*.cmd text eol=lf
+hooks/*.json text eol=lf
+tests/*.sh text eol=lf
+hooks/pre-tool-use text eol=lf
+hooks/aus_hooks/*.py text eol=lf
+hooks/resolve-python text eol=lf
+scripts/run-tests text eol=lf

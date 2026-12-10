@@ -1,0 +1,13 @@
+{
+  "name": "aus",
+  "description": "Amazingly Useful Skill-set: context economy for software work, with a knowledge base layer built on checkpoint-md and checkpoint-kb.",
+  "version": "0.1.0",
+  "author": {
+    "name": "D4rk-h",
+    "url": "https://github.com/D4rk-h"
+  },
+  "homepage": "https://github.com/D4rk-h/AUS",
+  "repository": "https://github.com/D4rk-h/AUS",
+  "license": "AGPL-3.0",
+  "keywords": ["claude-code", "plugin", "context", "knowledge-base", "checkpoint", "skills"]
+}

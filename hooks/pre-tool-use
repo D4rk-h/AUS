@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# PreToolUse: deny the first raw read of a session when a graph exists.
+# Mid-session PATH is reliable, so Python is fine here (unlike session-start).
+case "$0" in
+  */*|*\\*) DIR="${0%[/\\]*}" ;;
+  *) DIR="." ;;
+esac
+. "${DIR}/resolve-python"
+py="$(aus_resolve_python)" || exit 0
+# -I: no cwd / user site on sys.path, so nothing in the project can shadow stdlib.
+exec "$py" -I "${DIR}/aus_hooks/nudge.py"

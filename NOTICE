@@ -1,0 +1,41 @@
+AUS - Amazingly Useful Skill-set
+Copyright (C) D4rk-h. Licensed under AGPL-3.0 (see LICENSE).
+
+AUS builds on the following upstream projects. Each is credited here and
+co-listed or linked where it applies.
+
+1. superpowers
+   Author: Jesse Vincent (obra)
+   License: MIT
+   Source: https://github.com/obra/superpowers
+   Use: co-listed in .claude-plugin/marketplace.json. The development loop
+   (brainstorming, plans, TDD, subagent-driven execution, review) is his.
+
+2. graphify
+   Author: Safi Shamsi
+   Package: PyPI "graphifyy"
+   Sponsor: https://github.com/sponsors/safishamsi
+   Use: an external dependency, which the user installs themselves with
+   `pip install graphifyy` (a plugin cannot pip-install for you). It is never
+   vendored. No AUS command installs it: /aus-bootstrap is designed but not in
+   this release.
+
+3. ECC (Everything Claude Code)
+   Author: Affaan Mustafa
+   License: MIT
+   Source: https://github.com/affaan-m/ECC
+   Use: prior art for the guard hook and direct inspiration for the eval
+   harness.
+
+4. checkpoint-md and checkpoint-kb
+   Author: D4rk-h
+   Use: AUS's context and knowledge-base layer is a port and generalisation of
+   these two skills.
+
+5. superpowers hooks/run-hook.cmd
+   Author: Jesse Vincent (obra)
+   License: MIT
+   Source: https://github.com/obra/superpowers
+   Use: vendored into hooks/run-hook.cmd, the one file AUS copies. The cmd/bash
+   polyglot wrapper that launches hook scripts on Windows and Unix. One header
+   line naming AUS as a downstream user was added; the code is unchanged.

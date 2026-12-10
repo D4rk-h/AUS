@@ -1,0 +1,217 @@
+import re
+
+from conftest import README_PATH, REPO_ROOT, SKILLS_DIR, baseline
+from eval.budget import measure_always_on
+from eval.context_economy import cold_start_cost
+
+
+def _text():
+    return README_PATH.read_text(encoding="utf-8")
+
+
+def _flat():
+    """README with whitespace collapsed, so a pinned phrase survives line wrapping."""
+    return re.sub(r"\s+", " ", _text())
+
+
+def test_readme_quotes_the_measured_budget():
+    r = measure_always_on(SKILLS_DIR)
+    ceiling = baseline()["ceiling_description_chars"]
+    t = _flat()
+    assert f"{r.skill_count} skill" in t
+    assert f"{r.total_description_chars} characters" in t
+    assert f"ceiling of {ceiling} characters" in t
+    assert "character" in t.lower()
+    assert f"cap of {baseline()['cap_skills']} skills" in t
+
+
+def test_readme_never_calls_the_proxy_tokens():
+    # Tokens may be named only to say they are NOT what is measured.
+    t = _flat()
+    assert "not tokens" in t
+    for m in re.finditer(r"\d[\d,.]*\s*[kKmM]?\s+tokens", t):
+        raise AssertionError(f"README states a token count: {m.group(0)}")
+
+
+def test_readme_credits_every_upstream():
+    t = _text()
+    for who in ("obra/superpowers", "graphifyy", "affaan-m/ECC", "sponsors/safishamsi", "D4rk-h"):
+        assert who in t
+
+
+def _credit(name):
+    """The README credits bullet that starts with this bolded name."""
+    bullets = [b for b in _text().split(chr(10) + "- ") if b.startswith(f"**{name}")]
+    assert len(bullets) == 1, f"no single credit bullet for {name}"
+    return re.sub(r"\s+", " ", bullets[0])
+
+
+def test_each_credit_bullet_carries_its_author_licence_and_terms():
+    sp = _credit("superpowers")
+    assert "Jesse Vincent" in sp and "MIT" in sp and "github.com/obra/superpowers" in sp
+    assert "hooks/run-hook.cmd" in sp and "vendored" in sp and "attribution header intact" in sp
+    gr = _credit("graphify")
+    assert "Safi Shamsi" in gr and "graphifyy" in gr and "github.com/sponsors/safishamsi" in gr
+    assert "never vendors it" in gr
+    ecc = _credit("ECC")
+    assert "Affaan Mustafa" in ecc and "MIT" in ecc and "github.com/affaan-m/ECC" in ecc
+    assert "inspiration for the eval harness" in ecc
+    cp = _credit("checkpoint-md / checkpoint-kb")
+    assert "D4rk-h" in cp and "port and generalisation" in cp
+
+
+def test_readme_states_what_the_budget_counts_r24():
+    t = _flat()
+    assert "counts skill descriptions only" in t
+    assert "A skill's `name` is also always-on and is not counted" in t
+    assert "bounds how many names there are, not how long they are" in t
+    assert "slash commands" in t and "also always-on and are not in this figure" in t
+
+
+def test_readme_does_not_publish_its_own_cold_start_figure_r43():
+    t = _flat()
+    assert "not a useful subject" in t
+    assert "has no `kb/`" in t
+    assert "dominated by the licence file" in t
+    assert "176043" not in t and "176079" not in t
+    # No figure for this repository at all, whatever its value is today.
+    assert str(cold_start_cost(REPO_ROOT).without_kb_chars) not in t
+    assert not re.findall(r"\d{5,}", t), "a five-digit-plus figure appeared in the README"
+
+
+def test_readme_says_a_none_ratio_is_not_a_failure_r42():
+    t = _flat()
+    assert "`ratio` is `None` when it is not comparable" in t
+    assert "That is not a failure" in t
+
+
+def test_readme_states_the_combined_footprint_r44():
+    r = measure_always_on(SKILLS_DIR)
+    t = _flat()
+    assert f"2317 + {r.total_description_chars} = {2317 + r.total_description_chars} characters" in t
+    assert "which is more than superpowers alone" in t
+    assert "that share will grow as the guard, the slash commands and `aus:using-aus` ship" in t
+    assert "specific to version 7.0.2 and will drift" in t
+
+
+def test_readme_says_it_was_never_run_live_and_measures_size_only_r45():
+    t = _flat()
+    assert "have never been exercised inside a live Claude Code session" in t
+    assert "The eval measures file size, not behaviour" in t
+    assert "No token saving and no behavioural effect has been demonstrated" in t
+
+
+def test_readme_names_the_314_skill_set_r46():
+    t = _flat()
+    assert "ECC 2.2.3 ships 314 skills" in t
+    assert "count of `SKILL.md` files in its `skills/` directory" in t
+    assert "a property of large sets, not a criticism of that project" in t
+    assert "hundreds of descriptions" not in t
+
+
+def test_readme_qualifies_the_any_directory_claim():
+    t = _flat()
+    assert "A bare `pytest` run from elsewhere" in t
+    assert "work from any directory" in t  # only in the qualified sentence
+    assert "so it works from any directory" not in t
+
+
+def test_readme_discloses_unpinned_superpowers_r10():
+    t = _flat()
+    assert "fetched from Jesse Vincent's repository at install time" in t
+    assert "AUS does not pin it" in t
+
+
+def test_readme_states_the_migration_limitation_r15():
+    t = _flat()
+    assert "AUS does not migrate an existing Spanish-format `kb/`" in t
+    assert "`H-`" in t and "`F-`" in t
+    assert "`checkpoint-md` and `checkpoint-kb` skills remain installed and untouched" in t
+
+
+def _hook_source():
+    return (REPO_ROOT / "hooks" / "session-start").read_text(encoding="utf-8")
+
+
+def test_readme_states_both_brief_caps_and_they_match_the_hook():
+    t = _flat()
+    assert "at most **60 lines and at most 8192 bytes**" in t
+    assert "stops reading the file there" in t
+    assert "does not say how much was left out" in t
+    # The published figures are the ones the hook enforces, not a stale copy.
+    hook = _hook_source()
+    assert "\nMAX_LINES=60\n" in hook
+    assert "\nMAX_BYTES=8192\n" in hook
+
+
+def test_readme_names_the_pre_tool_use_hook_and_a_real_off_switch():
+    t = _flat()
+    assert "**`PreToolUse` denies the first raw read of a session.**" in t
+    assert "starts with `[AUS]`" in t
+    assert "How to switch a hook off" in t
+    # Honest options only: no per-hook toggle is invented.
+    assert "Claude Code has no per-hook toggle" in t
+    assert "Delete the `SessionStart` or `PreToolUse` entry from `hooks/hooks.json`" in t
+    assert "Uninstall AUS** with `/plugin`" in t
+    assert "ships no setting that disables a hook while leaving it registered" in t
+
+
+def test_readme_discloses_the_invalid_utf8_brief_silent_failure():
+    t = _flat()
+    assert "Known limitation: a brief that is not valid UTF-8 injects nothing" in t
+    assert "silently, exit 0, with nothing on stderr, every session" in t
+    # The hook still documents it as a known limitation at the point it happens.
+    assert "KNOWN LIMITATION" in _hook_source()
+
+
+def test_readme_discloses_that_repository_content_is_auto_injected():
+    t = _flat()
+    assert "That brief is repository content, and it arrives before you say anything" in t
+    assert "any repository you open can put text of its choosing into your session" in t
+    assert "data rather than an instruction" in t
+
+
+def test_readme_settles_the_graphify_hook_overlap():
+    t = _flat()
+    assert "**Do not also run `graphify claude install`.**" in t
+    assert "two redirects on the same read" in t
+    assert "AUS's hook supersedes graphify's" in t
+    assert "remove the `PreToolUse` entry from AUS's `hooks/hooks.json` first" in t
+    # The same decision has to be in the skill, which is where the setup step is.
+    skill = (REPO_ROOT / "skills" / "knowledge-base" / "SKILL.md").read_text(encoding="utf-8")
+    assert "**Do not also run `graphify claude install`.**" in skill
+
+
+def test_readme_says_the_guard_layer_is_not_in_this_release():
+    t = _flat()
+    assert "The guard layer is not in this release" in t
+    assert "no protection against destructive agent actions" in t
+
+
+def test_readme_links_the_conventions_document_and_it_covers_the_rules():
+    assert "docs/conventions.md" in _flat()
+    doc = (REPO_ROOT / "docs" / "conventions.md").read_text(encoding="utf-8")
+    prose = re.sub(r"\s+", " ", doc)  # the pinned phrases survive line wrapping
+    for heading in ("## Hooks fail open and silent", "## Evals and the build fail loud",
+                    "## Where the line is", "## Where constants live",
+                    "## The one shared exempt set", "## The standing test rule"):
+        assert heading in doc, heading
+    # The fail-open/fail-loud boundary, stated as a rule rather than hinted at.
+    assert "allows the operation and exits 0" in prose
+    assert "raises, with the path in the message" in prose
+    # The one deliberate exception, named, with its compensating control.
+    assert "The one place the rule is deliberately bent:" in prose
+    assert "disclosed in the README" in prose
+    # Where the numbers live, both homes.
+    assert "`eval/baseline.json`" in prose and "`tests/conftest.py`" in prose
+    # The standing test rule, in the form it has to be applied in.
+    assert "the test is decoration" in prose
+    assert "delete the sentence, run the test, watch it fail" in prose
+
+
+def test_readme_snippets_say_where_to_run_them():
+    """Both copy-paste snippets fail elsewhere with ModuleNotFoundError: 'eval'."""
+    t = _flat()
+    assert "Measure it yourself, from the repository root" in t
+    assert "the `eval` package is not installed, so it is imported from the working directory" in t
+    assert "Run it from the repository root too, for the same reason" in t

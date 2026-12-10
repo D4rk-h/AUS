@@ -1,0 +1,8 @@
+[tool.pytest.ini_options]
+# Anchor rootdir to this repository so pytest never adopts a config from a parent
+# directory (for example the user's home), and make imports independent of the cwd:
+# "tests" for `from conftest import ...`, "." for `from eval.budget import ...`,
+# "hooks" for `from aus_hooks import ...` (the hook wrapper puts it on sys.path
+# at runtime; this is the equivalent for the suite, so no test inserts it by hand).
+testpaths = ["tests"]
+pythonpath = [".", "tests", "hooks"]

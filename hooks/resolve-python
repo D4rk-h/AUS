@@ -1,0 +1,37 @@
+# Sourced by pre-tool-use. Resolves a Python interpreter BY PATH and never runs a
+# candidate to test it: on Windows the WindowsApps python/python3 entries are
+# App Execution Alias stubs, and executing one can open the Microsoft Store.
+# Mirrors run-hook.cmd, which skips the same directories when locating bash.
+
+aus_is_alias_dir() {
+  case "$1" in
+    *[Mm]icrosoft[/\\]WindowsApps*|*[Mm]icrosoft[/\\]windowsapps*|*[Ww]indows[Aa]pps*) return 0 ;;
+    */[Ss]ystem32|*/[Ss]ystem32/*|*/[Ss]ysnative|*/[Ss]ysnative/*) return 0 ;;
+    *\\[Ss]ystem32|*\\[Ss]ysnative) return 0 ;;
+  esac
+  return 1
+}
+
+# aus_resolve_python [PATH-LIST] : prints the interpreter path, returns 1 if none.
+aus_resolve_python() {
+  local search="${1-$PATH}" names dir name f
+  case "${OSTYPE:-}" in
+    msys*|cygwin*|win32*) names="python.exe python3.exe python python3" ;;
+    *) names="python3 python" ;;
+  esac
+  local rest="$search:"
+  while [ -n "$rest" ]; do
+    dir="${rest%%:*}"; rest="${rest#*:}"
+    [ -n "$dir" ] || continue
+    aus_is_alias_dir "$dir" && continue
+    for name in $names; do
+      f="$dir/$name"
+      if [ -f "$f" ] && [ -x "$f" ]; then
+        printf '%s
+' "$f"
+        return 0
+      fi
+    done
+  done
+  return 1
+}
