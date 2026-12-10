@@ -132,9 +132,10 @@ def _now() -> str:
 
 
 def _path_variants(p: Path) -> list[str]:
-    """The spellings a Windows path takes in a transcript: C:\\x, C:/x, /c/x."""
+    """The spellings a Windows path takes in a transcript: C:\\x, C:/x, /c/x, and
+    the C--x slug Claude Code uses for per-project directories."""
     s = str(p.resolve())
-    out = {s, s.replace("\\", "/")}
+    out = {s, s.replace("\\", "/"), re.sub(r"[:\\/]", "-", s)}
     m = re.match(r"^([A-Za-z]):[\\/](.*)$", s)
     if m:
         out.add(f"/{m.group(1).lower()}/{m.group(2).replace(chr(92), '/')}")
