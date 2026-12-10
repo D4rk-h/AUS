@@ -42,29 +42,47 @@ MAX_BYTES=8192
 # further down an ASCII range, which is what the LC_COLLATE=C there asks for.
 LC_ALL=C
 
-# Read at most MAX_LINES lines and at most MAX_BYTES bytes, then STOP. The old
-# loop read on to the end of the file to count the omitted lines, which cost 4
-# to 6 seconds of synchronous startup on a 200,000-line brief; the count is not worth
-# that, so `clipped` records only THAT the text was cut and the notice says so.
+# Read at most MAX_LINES lines and at most MAX_BYTES bytes, then STOP, and read
+# no more of the file than that. Two separate costs were measured and both are
+# gone:
+#
+#  * Reading on to the end of the file to count the omitted lines cost 4 to 6
+#    seconds of synchronous startup on a 200,000-line brief. The loop now breaks
+#    at the cap, so `clipped` records only THAT the text was cut; the count is
+#    not worth that, and the notice says the amount is unknown.
+#  * An unbounded `read -r` still had to consume a whole line to find its end,
+#    so one 2 MB line cost ~5.8 s even though only 8 KB was injected. `read -n`
+#    bounds the read itself, which took that case to ~0.1 s.
+#
 # The `|| [ -n "$line" ]` keeps a final line that has no trailing newline.
 # read -r keeps backslashes and CRs intact.
 text=""
 kept=0
 bytes=0
 clipped=""
-while IFS= read -r line || [ -n "$line" ]; do
+while :; do
+  # Both caps are checked BEFORE the read, so each has to look ahead one byte to
+  # tell "the budget ran out mid-brief" from "the brief ended exactly here". A
+  # read that returns 0 saw a byte or a delimiter, so there was more to inject.
   if [ "$kept" -ge "$MAX_LINES" ]; then
-    clipped="lines"
+    IFS= read -r -n 1 peek && clipped="lines"
     break
   fi
   room=$((MAX_BYTES - bytes))
   [ "$kept" -eq 0 ] || room=$((room - 1))  # the newline joining this line to the last
   if [ "$room" -le 0 ]; then
-    clipped="bytes"
+    IFS= read -r -n 1 peek && clipped="bytes"
     break
   fi
-  if [ "${#line}" -gt "$room" ]; then
-    line="${line:0:room}"
+  # read -n is a BOUNDED read: a 2 MB line costs `room` bytes, not 2 MB, and the
+  # newline is still the delimiter, so the loop keeps its line semantics. It is
+  # bash 2.04. (-N would be 4.1, and macOS ships bash 3.2 -- see the LC_COLLATE
+  # note below -- where it is a usage error on stderr and no injection at all.)
+  IFS= read -r -n "$room" line || [ -n "$line" ] || break
+  # Exactly `room` bytes means the line either ends here or has more. One byte of
+  # lookahead says which, so a line that ends on the bound is not called clipped;
+  # an empty `peek` is the delimiter, which means it ended here.
+  if [ "${#line}" -eq "$room" ] && IFS= read -r -n 1 peek && [ -n "$peek" ]; then
     # A byte cut can land inside a multi-byte UTF-8 character, and a half
     # character would make the payload unencodable, costing the whole injection.
     # Walk back over at most three trailing continuation bytes to the lead byte,

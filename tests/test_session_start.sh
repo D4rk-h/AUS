@@ -114,6 +114,38 @@ open(sys.argv[1], 'w', newline='\n').write('x' * 20000 + '\n')
   grep -qF 'kb/00-brief.md' "$CASE/ctx" || { echo "notice does not name kb/00-brief.md"; return 1; }
 }
 
+case_brief_that_exactly_fills_the_byte_cap_is_not_truncated() {
+  # The caps are checked before the bounded read, so without a one-byte
+  # lookahead at each the hook cannot tell "the budget ran out mid-brief" from
+  # "the brief ended exactly on the bound" and reports a truncation that did not
+  # happen. Both shapes below end exactly at 8192 bytes: one line, and two.
+  new_case fillscap
+  local shape
+  for shape in one two; do
+    "$PY" - "$shape" "$CASE/kb/00-brief.md" <<'PY'
+import sys
+one_line = b"e" * 8192 + b"\n"
+two_lines = b"e" * 4000 + b"\n" + b"f" * 4191 + b"\n"   # 4000 + 1 + 4191 = 8192
+open(sys.argv[2], "wb").write(one_line if sys.argv[1] == "one" else two_lines)
+PY
+    run_hook "$CASE" "$CASE/out" "$CASE/err" || { echo "$shape: nonzero exit"; return 1; }
+    [ ! -s "$CASE/err" ] || { echo "$shape: stderr not empty"; return 1; }
+    json_context "$CASE/out" > "$CASE/ctx" 2>"$CASE/pyerr" || { echo "$shape: bad JSON: $(<"$CASE/pyerr")"; return 1; }
+    ! grep -qi 'truncated' "$CASE/ctx" || { echo "$shape: spurious truncation notice on a brief that fits exactly"; return 1; }
+    local body_bytes
+    # The whole brief, to the byte: the hook drops the file's final newline, so
+    # 8192 bytes of content is 8192 bytes here.
+    body_bytes="$(sed -n '2,$p' "$CASE/ctx" | wc -c)"
+    [ "$body_bytes" -eq 8192 ] || { echo "$shape: $body_bytes bytes of brief injected, expected all 8192"; return 1; }
+  done
+  # One byte more than the cap, and the notice must appear again: the lookahead
+  # must not have made the hook blind to real truncation.
+  printf 'e' >> "$CASE/kb/00-brief.md"
+  run_hook "$CASE" "$CASE/out" "$CASE/err"
+  json_context "$CASE/out" > "$CASE/ctx" 2>"$CASE/pyerr" || { echo "bad JSON"; return 1; }
+  grep -qF '8192-byte cap' "$CASE/ctx" || { echo "one byte over the cap went unreported"; return 1; }
+}
+
 case_byte_cut_inside_a_multibyte_character_stays_valid() {
   new_case mbcut
   # Pad so the 8192-byte cut lands inside a multi-byte character, for every
@@ -261,6 +293,7 @@ case_via_run_hook_shim() {
 
 for name in no_brief_emits_nothing brief_is_injected brief_over_cap_is_truncated \
             long_single_line_is_truncated_at_the_byte_cap \
+            brief_that_exactly_fills_the_byte_cap_is_not_truncated \
             byte_cut_inside_a_multibyte_character_stays_valid \
             huge_brief_is_not_read_to_the_end \
             exact_cap_is_not_truncated non_ascii_and_quotes_survive \
