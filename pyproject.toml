@@ -6,3 +6,4 @@
 # at runtime; this is the equivalent for the suite, so no test inserts it by hand).
 testpaths = ["tests"]
 pythonpath = [".", "tests", "hooks"]
+markers = ["live: launches the real claude CLI and spends model usage; needs AUS_LIVE_BENCH=1"]

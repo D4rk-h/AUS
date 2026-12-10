@@ -35,3 +35,21 @@ def aus_plugin_root():
     """The AUS plugin root. The repository root is the plugin root, because
     .claude-plugin/plugin.json lives directly under it."""
     return REPO_ROOT
+
+
+LIVE_ENV = "AUS_LIVE_BENCH"
+
+
+def pytest_collection_modifyitems(config, items):
+    """`live` tests launch the real claude CLI and spend model usage. They run only
+    when AUS_LIVE_BENCH=1 is set and the CLI is on PATH, so the default suite costs
+    nothing and passes on a machine (or CI runner) with no Claude login."""
+    import os
+    import shutil
+
+    if os.environ.get(LIVE_ENV) == "1" and shutil.which("claude"):
+        return
+    skip = pytest.mark.skip(reason=f"live: set {LIVE_ENV}=1 with the claude CLI on PATH")
+    for item in items:
+        if "live" in item.keywords:
+            item.add_marker(skip)

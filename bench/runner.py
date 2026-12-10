@@ -13,6 +13,17 @@ absent) rather than simulated. The mechanism is the `claude` CLI in print mode:
 events and the usage figures, identical for every arm. Its final `result` event
 carries `usage`, `num_turns`, `subtype` and `terminal_reason`.
 
+Not in `claude --help`, found and verified by observation, and liable to change
+with the CLI: `--max-turns`, and the env vars CLAUDE_CODE_DISABLE_CLAUDE_MDS and
+CLAUDE_CODE_DISABLE_AUTO_MEMORY. The CLI version is recorded in `raw`.
+On a capped run `turns_used` is cap+1: the CLI counts the turn it refused to run.
+
+Outcomes. `run_arm` returns "complete" or "cap_reached", both gradable. Anything the
+CLI reports as a failure (not logged in, error_during_execution, an API error,
+all-zero usage) is a HARNESS fault, not an arm outcome: it raises `ArmError` so a
+grader can never score it as a wrong answer or a zero measurement. The status
+"error" exists in `_status` for that classification but is never returned.
+
 This is an eval, so it fails loud (docs/conventions.md): a CLI that will not
 launch, a timeout, a line that is not JSON, a missing result event or missing
 usage figures raise with the detail named. Only outcomes the CLI itself reports
@@ -23,6 +34,7 @@ import json
 import os
 import shutil
 import subprocess
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -61,13 +73,17 @@ _COMPLETE = "success"
 _CAP = "error_max_turns"
 
 
+class ArmError(RuntimeError):
+    """The CLI reported a failure. A harness fault: never grade it."""
+
+
 @dataclass
 class ArmRun:
     transcript: list[dict]   # every event the session emitted, in order
     input_tokens: int        # input + cache_creation + cache_read: all input processed
     output_tokens: int
     turns_used: int
-    exit_status: str         # "complete" | "cap_reached" | "error"
+    exit_status: str         # "complete" | "cap_reached" ("error" raises ArmError instead)
     raw: dict                # {"result": <result event>, "events": [...], "stderr": str}
 
 
@@ -126,20 +142,30 @@ def _init(events: list[dict]) -> dict:
 
 def _status(result: dict) -> str:
     subtype = result.get("subtype")
-    if subtype == _COMPLETE and not result.get("is_error"):
-        return "complete"
     if subtype == _CAP:
         return "cap_reached"
+    if subtype == _COMPLETE and not result.get("is_error"):
+        return "complete"
     return "error"
+
+
+def _check_workdir(workdir: Path, allow_outside_temp: bool) -> None:
+    if not workdir.is_dir():
+        raise FileNotFoundError(f"workdir does not exist: {workdir}")
+    tmp = Path(tempfile.gettempdir()).resolve()
+    if not allow_outside_temp and not workdir.resolve().is_relative_to(tmp):
+        raise ValueError(
+            f"refusing to run an arm with Bash and Write in {workdir}: not under {tmp}. "
+            "Use a throwaway directory, or pass allow_outside_temp=True."
+        )
 
 
 def run_arm(workdir: Path, prompt: str, *, turns: int, plugin_root: Path | None,
             isolate: bool = True, model: str = BENCH_MODEL,
             permission_mode: str = BENCH_PERMISSION_MODE,
-            timeout_s: int = DEFAULT_TIMEOUT_S) -> ArmRun:
+            timeout_s: int = DEFAULT_TIMEOUT_S, allow_outside_temp: bool = False) -> ArmRun:
     workdir = Path(workdir)
-    if not workdir.is_dir():
-        raise FileNotFoundError(f"workdir does not exist: {workdir}")
+    _check_workdir(workdir, allow_outside_temp)
     claude = shutil.which("claude")
     if claude is None:
         raise FileNotFoundError("the `claude` CLI is not on PATH")
@@ -164,7 +190,19 @@ def run_arm(workdir: Path, prompt: str, *, turns: int, plugin_root: Path | None,
             f"(exit {proc.returncode}, workdir {workdir}); stderr: {stderr[:500]!r}"
         )
     result = results[0]
+    status = _status(result)
+    if status == "error":
+        raise ArmError(
+            f"claude reported a failure, not an arm outcome (subtype={result.get('subtype')!r}, "
+            f"is_error={result.get('is_error')!r}, exit {proc.returncode}): "
+            f"{str(result.get('result'))[:300]!r}"
+        )
     inp, out = _usage(result)
+    if inp == 0 and out == 0:
+        raise ArmError(f"claude result reports all-zero usage: {result.get('usage')}")
+    init = _init(events)
+    if not init.get("model") or not init.get("claude_code_version"):
+        raise ValueError(f"no usable init event (model / claude_code_version missing): {sorted(init)}")
     if "num_turns" not in result:
         raise ValueError(f"claude result event has no num_turns: {sorted(result)}")
     return ArmRun(
@@ -172,6 +210,7 @@ def run_arm(workdir: Path, prompt: str, *, turns: int, plugin_root: Path | None,
         input_tokens=inp,
         output_tokens=out,
         turns_used=result["num_turns"],
-        exit_status=_status(result),
-        raw={"result": result, "events": events, "stderr": stderr, "model": _init(events).get("model")},
+        exit_status=status,
+        raw={"result": result, "events": events, "stderr": stderr,
+             "model": init["model"], "claude_version": init["claude_code_version"]},
     )
