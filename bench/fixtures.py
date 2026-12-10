@@ -35,6 +35,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 KINDS = ("positive", "negative")
+STATUSES = ("building", "complete")   # meta.json "status"; absent means complete
 _BUNDLE_HEADERS = (b"# v2 git bundle\n", b"# v3 git bundle\n")
 _CLAUDE_MD = re.compile(r"(^|/)CLAUDE(\.local)?\.md$", re.IGNORECASE)
 _SECTION = re.compile(r"^##\s+(.+?)\s*$")
@@ -108,6 +109,9 @@ def _read_meta(path: Path, fixture_dir: Path) -> dict:
         raise ValueError(f"{path}: kind must be one of {KINDS}, got {meta.get('kind')!r}")
     if not isinstance(meta.get("language"), str) or not meta["language"].strip():
         raise ValueError(f"{path}: language must be a non-empty string")
+    if meta.get("status", "complete") != "complete":
+        raise ValueError(f"{path}: the fixture is still {meta.get('status')!r}; only a complete "
+                         f"fixture can be loaded")
     if not isinstance(meta.get("graph"), bool):
         raise ValueError(f"{path}: graph must be true or false, got {meta.get('graph')!r}")
     return meta
@@ -206,6 +210,29 @@ def commit_time(path: Path) -> int:
 
 # ---------------------------------------------------------------- build evidence
 
+def is_building(fixture: Path) -> bool:
+    """True for a fixture between its work and brief phases (meta.json
+    "status": "building"), which has no kb/ yet and is skipped, with a reason, by
+    the order and audit checks. Raises if a fixture marked building already holds
+    a kb/ or checkpoint.md: a finished fixture must not be able to dodge those
+    checks by claiming to be unfinished."""
+    path = Path(fixture) / "meta.json"
+    try:
+        meta = json.loads(_read_text(path))
+    except json.JSONDecodeError as e:
+        raise ValueError(f"{path} is not valid JSON: {e}") from e
+    status = meta.get("status", "complete")
+    if status not in STATUSES:
+        raise ValueError(f"{path}: status must be one of {STATUSES}, got {status!r}")
+    if status != "building":
+        return False
+    for part in (Path(fixture) / "kb", Path(fixture) / "checkpoint.md"):
+        if part.exists():
+            raise ValueError(f"{path} says building, but the brief's output exists ({part}): "
+                             f"a finished fixture cannot be marked building")
+    return True
+
+
 def _history(path: Path) -> list[tuple[str, int]]:
     """(sha, committer time) of every commit touching `path`, newest first."""
     path = Path(path)
@@ -253,51 +280,91 @@ def check_build_order(fixture: Path) -> None:
 _PATH_KEYS = ("file_path", "path", "notebook_path")
 _DEVICES = ("/dev/null", "/dev/stdout", "/dev/stderr", "/dev/stdin")
 _INSIDE = "\x00INSIDE\x00"
-_WIN_ABS = re.compile(r"(?<![\w])[A-Za-z]:[\\/][^\s\"'|;&<>)`]*")
-_POSIX_ABS = re.compile(r"(?:^|(?<=[\s\"'=(<>;|&`]))/[A-Za-z0-9._-]+(?:/[^\s\"'|;&<>)`]*)?", re.M)
-_HOME = re.compile(r"(?<![\w])~(?=[/\\\s\"']|$)|\$\{?HOME\b|%USERPROFILE%|\$env:USERPROFILE",
-                   re.I | re.M)
+_STOP = r"[^\s\"'|;&<>)`]"
+_WIN_ABS = re.compile(r"(?<![\w])[A-Za-z]:[\\/]" + _STOP + "*")
+_POSIX_ABS = re.compile(r"(?:^|(?<=[\s\"'=(<>;|&`]))/[A-Za-z0-9._-]+(?:/" + _STOP + "*)?", re.M)
+# A rooted path with no drive (\Windows\...): first segment of 2+ characters and a
+# second backslash, so printf/regex escapes like "\n\n" or "\[" are not paths.
+_ROOTED_BACKSLASH = re.compile(r"(?:^|(?<=[\s\"'=(<>;|&`]))\\[A-Za-z0-9._$-]{2,}(?:\\" + _STOP + "*)?",
+                               re.M)
+_TILDE = re.compile(r"(?<![\w])~(?=[\w/\\\s\"']|$)", re.M)
+# Variables that hold a directory outside the project. $LOCALAPPDATA reaches this
+# repository on the builder's machine; run_arm passes the full environment.
+_DIR_VARS = r"(?:HOME|USERPROFILE|LOCALAPPDATA|APPDATA|TEMP|TMP|TMPDIR|OLDPWD|HOMEDRIVE|HOMEPATH|PROGRAMDATA|PUBLIC|CLAUDE_CONFIG_DIR)"
+_ENV_DIR = re.compile(r"\$\{?" + _DIR_VARS + r"\b|%" + _DIR_VARS + r"%|\$env:" + _DIR_VARS + r"\b", re.I)
 _PARENT = re.compile(r"(?<![\w.])\.\.(?=[/\\\s\"';&|)]|$)", re.M)
+# `cd` with no argument goes home; `cd -` goes to $OLDPWD.
+_CD_AWAY = re.compile(r"(?:^|(?<=[;&|(\n]))\s*cd(?:\s*(?=$|[;&|)\n])|\s+-(?=\s|$|[;&|)]))", re.M)
+# Python asked for a directory the command line never names.
+_PY_DIRS = re.compile(r"Path\.home|expanduser|expandvars|getcwd|os\.environ|os\.getenv")
 
 
 def _mask_inside(text: str, inside: list[str]) -> str:
+    """Replace each allowed root by a marker, but only where it is the whole path
+    component: `<root>X` is a sibling directory, not the root."""
     for prefix in sorted(inside, key=len, reverse=True):
         for form in {prefix, prefix.replace("\\", "/")}:
-            text = re.sub(re.escape(form), _INSIDE, text, flags=re.I)
+            text = re.sub(re.escape(form) + r"(?=[\\/\s\"'|;&<>)`]|$)", _INSIDE, text, flags=re.I | re.M)
     return text
 
 
 def _outside_in_shell(command: str) -> list[str]:
     found = []
-    for pat in (_WIN_ABS, _POSIX_ABS, _HOME, _PARENT):
+    for pat in (_WIN_ABS, _POSIX_ABS, _ROOTED_BACKSLASH, _TILDE, _ENV_DIR, _PARENT, _PY_DIRS):
         found += [m.group(0) for m in pat.finditer(command)]
+    found += [m.group(0).strip() or "cd" for m in _CD_AWAY.finditer(command)]
     return [f for f in found if f not in _DEVICES]
 
 
-def _outside_as_path(value: str) -> list[str]:
-    if value.startswith(_INSIDE):
-        return []
-    if _WIN_ABS.match(value) or value.startswith(("/", "\\", "~", "$")):
-        return [value]
-    parts = re.split(r"[\\/]+", value)
+def _escapes(rel: str) -> bool:
+    """Does a relative path climb above its starting directory? `**` may match no
+    directory at all, so it does not count as depth."""
     depth = 0
-    for seg in parts:
-        depth += -1 if seg == ".." else (0 if seg in ("", ".") else 1)
+    for seg in re.split(r"[\\/]+", rel):
+        depth += -1 if seg == ".." else (0 if seg in ("", ".", "**") else 1)
         if depth < 0:
-            return [value]
-    return []
+            return True
+    return False
+
+
+def _outside_as_path(value: str, inside: list[str]) -> list[str]:
+    masked = _mask_inside(value, inside)
+    if masked.startswith(_INSIDE):
+        return [value] if _escapes(masked[len(_INSIDE):]) else []
+    if any(value.lower().startswith(p.lower()) for p in inside):
+        return [value]   # a sibling such as <root>X
+    if (_WIN_ABS.match(masked) or masked.startswith(("/", "\\", "~", "$", "%"))
+            or _ENV_DIR.search(masked)):
+        return [value]
+    return [value] if _escapes(masked) else []
 
 
 def paths_outside(events: list[dict], inside: list[str]) -> list[str]:
-    """Every path a session's tool inputs name outside the allowed roots.
+    r"""A static tripwire: paths a session's tool inputs name outside the allowed roots.
 
-    `inside` are the allowed prefixes as they appear in the transcript (absolute
-    paths at build time, `<project>` and `<plugin>` in a stored, scrubbed one).
-    Checked: the path arguments of file tools (and Glob's pattern), and the whole
-    Bash command line for absolute paths, home references and `..`. File CONTENT
-    (Write's content, Edit's strings) is data, not an access, and is not scanned.
-    A Bash heredoc body is scanned like the rest of the command: stricter, and a
-    false alarm fails the build loudly for a person to look at, never silently."""
+    What it is for. The brief writer is a cooperative model following a protocol,
+    not an adversary. This catches it wandering by accident: reading a file by an
+    absolute path outside the project, climbing out with `..`, going home with
+    `cd`, `cd -`, `~` or a directory variable, or asking Python for the home or
+    working directory. It is NOT a sandbox and NOT the guarantee. The guarantee is
+    that the answer key is absent from the workdir and that the session's complete
+    transcript is committed in the fixture, so every tool call can be audited by
+    anyone.
+
+    What it cannot catch, by design: anything computed at run time and used
+    later. A script Written and then executed, a value built with printf or brace
+    expansion, a symlink made in one call and followed in the next, escaped or UNC
+    spellings (`\/c/...`, `//host/c$/...`), drive-relative `C:x`. A static scan of
+    tool inputs cannot see those; the committed transcript can.
+
+    `inside` are the allowed roots as they appear in the transcript (absolute paths
+    at build time; `<project>` and `<plugin>` in a stored, scrubbed one). Checked:
+    the path arguments of file tools and Glob's pattern, normalised for `..` after
+    an allowed root as well as on relative paths; and the whole Bash command line,
+    heredoc bodies included. File CONTENT (Write's content, Edit's strings) is data,
+    not an access, and is not scanned. It does not track `cd`, so `cd kb` then
+    `../x` is a false alarm: that fails the build loudly for a person to read,
+    never silently."""
     hits = []
     for e in events:
         if e.get("type") != "assistant":
@@ -312,5 +379,5 @@ def paths_outside(events: list[dict], inside: list[str]) -> list[str]:
             keys = list(_PATH_KEYS) + (["pattern"] if name == "Glob" else [])
             for key in keys:
                 if isinstance(inp.get(key), str):
-                    hits += _outside_as_path(_mask_inside(inp[key], inside))
+                    hits += _outside_as_path(inp[key], inside)
     return hits

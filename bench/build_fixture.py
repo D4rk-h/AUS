@@ -1,12 +1,23 @@
 """Build a benchmark fixture from real, stopped work, with the answer key kept from the brief writer.
 
-What is guaranteed, and no more: the answer key (expected.md) is committed before the
-brief session runs and is ABSENT from its workdir, and the session's transcript is
-audited afterwards. That is not a sandbox: the session has unsandboxed Bash and the
-real home directory (including other sessions' transcripts) on the same disk. The
-audit (bench.fixtures.paths_outside) fails the build if any tool input names a path
-outside the project or the staged plugin, so a route out would have to leave a trace
-in the transcript to be used, and every transcript is kept in the fixture.
+What is guaranteed, in order of strength, and no more:
+
+  1. The answer key (expected.md) is committed before the brief session runs and is
+     ABSENT from its workdir: a clone of the project with its remote removed, and a
+     plugin copied to its own temp directory, so no input it is handed names this
+     repository.
+  2. The brief session's COMPLETE transcript is committed in the fixture
+     (build/brief-session.jsonl), so every tool call it made can be audited by
+     anyone. This is the actual guarantee.
+  3. A static tripwire (bench.fixtures.paths_outside) fails the build if a tool input
+     names a path outside the project or the plugin copy. It catches accidental
+     wandering; it cannot catch a path computed at run time (a script written then
+     run, a value built in one call and used in the next).
+
+This is NOT a sandbox: the session has unsandboxed Bash, the full environment and
+the real home directory, which holds other sessions' transcripts, on the same disk
+as this repository. The threat model is a cooperative model following a protocol,
+not an adversary trying to find the answer key.
 
 How a scenario is built is the benchmark's main fairness control: if the brief AUS
 reads was written by something that knew the answer, the result is invalid in a way
@@ -328,6 +339,7 @@ def cmd_work(fixture_id: str, keep: bool) -> None:
         "kind": "positive",
         "language": "python",
         "graph": False,
+        "status": "building",   # until the brief phase: the order and audit tests skip it
         "built_by": "bench/build_fixture.py",
         "aus_commit_at_work": _aus_head(),
         "work_session": {**_session_record(run, _sha256(WORK_PROMPT), started),
@@ -417,6 +429,7 @@ def cmd_brief(fixture_id: str, keep: bool) -> None:
     meta_path = fixture / "meta.json"
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
     meta["graph"] = graph
+    meta["status"] = "complete"
     meta["aus_commit_at_brief"] = _aus_head()
     meta["brief_session"] = {
         **_session_record(run, _sha256(BRIEF_PROMPT), started),

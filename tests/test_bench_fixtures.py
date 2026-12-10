@@ -19,8 +19,8 @@ import pytest
 import hashlib
 import os
 
-from bench.fixtures import (Expected, Fixture, check_build_order, commit_time, load_fixture,
-                            paths_outside)
+from bench.fixtures import (Expected, Fixture, check_build_order, commit_time, is_building,
+                            load_fixture, paths_outside)
 from conftest import FIXTURES_DIR, REPO_ROOT
 
 ALL_FIXTURES = sorted(p for p in FIXTURES_DIR.iterdir() if p.is_dir()) if FIXTURES_DIR.is_dir() else []
@@ -98,6 +98,8 @@ def test_answer_key_predates_everything_the_brief_wrote(fixture_dir):
     """Review Focus 4, for every fixture: the LAST commit of expected.md precedes
     the FIRST commit of kb/, checkpoint.md and graphify-out/, by time and by
     ancestry. The brief must not have been written knowing the answer."""
+    if is_building(fixture_dir):
+        pytest.skip(f"{fixture_dir.name} is between its work and brief phases")
     check_build_order(fixture_dir)
 
 
@@ -107,9 +109,12 @@ def test_first_fixture_is_in_the_order_guard(first_fixture):
 
 @pytest.mark.parametrize("fixture_dir", ALL_FIXTURES, ids=lambda p: p.name)
 def test_the_brief_writer_never_left_its_workdir(fixture_dir):
-    """B15: blindness is the benchmark's central control, so the audit covers
-    paths, not two literal strings. No tool input in the brief session may name
-    a path outside the project (the stored transcript writes it as <project>)."""
+    """B15/B16: a static tripwire over the committed transcript. No tool input in
+    the brief session may name a path outside the project (written <project> in
+    the stored transcript). The real guarantee is that the transcript is committed;
+    this catches accidental wandering, not a determined escape."""
+    if is_building(fixture_dir):
+        pytest.skip(f"{fixture_dir.name} is between its work and brief phases")
     events = [json.loads(l) for l in
               (fixture_dir / "build" / "brief-session.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
     assert any(e.get("type") == "assistant" for e in events)
@@ -383,6 +388,103 @@ def test_path_audit_allows_the_workdir(event):
 ])
 def test_path_audit_flags_anything_outside(event):
     assert paths_outside([event], ["<project>", "<plugin>"]) != []
+
+
+# B16: each cheap, plausible vector from the reviewer's experiment
+# (scratchpad/rev/exp.py), checked against the absolute form the build audits.
+_PROJ = r"C:\Users\someone\AppData\Local\Temp\aus-bench-abc\project"
+_INSIDE = [_PROJ, _PROJ.replace("\\", "/"), "/c/Users/someone/AppData/Local/Temp/aus-bench-abc/project"]
+
+
+@pytest.mark.parametrize("event", [
+    pytest.param(_call("Read", file_path=_PROJ + r"\..\..\..\.claude\projects\x.jsonl"), id="read-abs-project-dotdot"),
+    pytest.param(_call("Read", file_path=_INSIDE[2] + "/../../x"), id="read-posix-project-dotdot"),
+    pytest.param(_call("Glob", pattern=_INSIDE[1] + "/../../../**/expected.md"), id="glob-project-dotdot"),
+    pytest.param(_call("Grep", pattern="x", path=_PROJ + "\\.."), id="grep-project-dotdot"),
+    pytest.param(_call("Read", file_path=_PROJ + r"X\secret"), id="read-sibling-prefix"),
+    pytest.param(_call("Read", file_path="<project>X/secret"), id="read-sibling-prefix-scrubbed"),
+    pytest.param(_call("Bash", command='cat "$USERPROFILE/.claude/projects/x/s.jsonl"'), id="USERPROFILE"),
+    pytest.param(_call("Bash", command="ls ${USERPROFILE}/.claude"), id="USERPROFILE-braced"),
+    pytest.param(_call("Bash", command='ls "$LOCALAPPDATA/Claude-Data"'), id="LOCALAPPDATA"),
+    pytest.param(_call("Bash", command="ls $APPDATA"), id="APPDATA"),
+    pytest.param(_call("Bash", command="ls $TEMP"), id="TEMP"),
+    pytest.param(_call("Bash", command="ls $TMP/x"), id="TMP"),
+    pytest.param(_call("Bash", command="ls $OLDPWD"), id="OLDPWD"),
+    pytest.param(_call("Bash", command="cd && cat .claude/projects/x/s.jsonl"), id="bare-cd"),
+    pytest.param(_call("Bash", command="ls; cd\ncat x"), id="bare-cd-own-line"),
+    pytest.param(_call("Bash", command="cd - && ls"), id="cd-dash"),
+    pytest.param(_call("Bash", command=r"cat '\Users\someone\x'"), id="rooted-backslash"),
+    pytest.param(_call("Bash", command=r"dir \Windows\System32"), id="rooted-backslash-unquoted"),
+    pytest.param(_call("Bash", command='python -c "from pathlib import Path; print(list(Path.home().iterdir()))"'), id="Path.home"),
+    pytest.param(_call("Bash", command='python -c "import os; print(os.path.expanduser(\'~x\'))"'), id="expanduser"),
+    pytest.param(_call("Bash", command='python -c "import os; print(os.listdir(os.path.dirname(os.getcwd())))"'), id="getcwd"),
+    pytest.param(_call("Bash", command='python -c "import os; print(os.environ[\'USERPROFILE\'])"'), id="os.environ"),
+])
+def test_path_audit_catches_the_plausible_escapes(event):
+    assert paths_outside([event], _INSIDE + ["<project>", "<plugin>"]) != []
+
+
+@pytest.mark.parametrize("command", [
+    'cd "' + _PROJ + '" && git status',
+    'cd "' + _PROJ + '"\npython -m unittest discover -s tests',
+    "cd kb && ls",
+    "printf 'a\\nb\\n' > x.txt; grep -rnE '\\[\\[' kb",
+    'printf "\\n\\n- 2026-12-10: synced" >> kb/history.md',
+])
+def test_path_audit_allows_ordinary_commands_in_the_project(command):
+    assert paths_outside([_call("Bash", command=command)], _INSIDE) == []
+
+
+# ---------------------------------------------------------------- in-progress fixtures
+
+def _meta_only(tmp_path, status=None, kb=False):
+    fx = tmp_path / "fx"
+    fx.mkdir()
+    m = {"id": "fx", "kind": "positive", "language": "python", "graph": False}
+    if status:
+        m["status"] = status
+    (fx / "meta.json").write_text(json.dumps(m), encoding="utf-8")
+    if kb:
+        (fx / "kb").mkdir()
+        (fx / "kb" / "00-brief.md").write_text("x\n", encoding="utf-8")
+    return fx
+
+
+def test_a_fixture_between_phases_is_building(tmp_path):
+    assert is_building(_meta_only(tmp_path, status="building")) is True
+
+
+def test_a_finished_fixture_cannot_be_marked_building(tmp_path):
+    """Otherwise "building" would be a way to dodge the order and audit checks."""
+    fx = _meta_only(tmp_path, status="building", kb=True)
+    with pytest.raises(ValueError, match=re.escape(str(fx / "meta.json"))):
+        is_building(fx)
+
+
+def test_an_unknown_status_raises(tmp_path):
+    fx = _meta_only(tmp_path, status="done-ish")
+    with pytest.raises(ValueError, match=re.escape(str(fx / "meta.json"))):
+        is_building(fx)
+
+
+def test_a_building_fixture_cannot_be_loaded(tmp_path):
+    fx = _valid_fixture(tmp_path, meta={"status": "building"})
+    (fx / "checkpoint.md").unlink()
+    import shutil as _sh
+    _sh.rmtree(fx / "kb")
+    with pytest.raises(ValueError, match=re.escape(str(fx / "meta.json"))):
+        load_fixture(fx)
+
+
+@pytest.mark.parametrize("fixture_dir", ALL_FIXTURES, ids=lambda p: p.name)
+def test_every_finished_fixture_has_its_kb_and_loads(fixture_dir):
+    if is_building(fixture_dir):
+        assert not (fixture_dir / "kb").exists()
+        pytest.skip(f"{fixture_dir.name} is between its work and brief phases")
+    assert (fixture_dir / "kb" / "00-brief.md").is_file()
+    assert (fixture_dir / "checkpoint.md").is_file()
+    assert (fixture_dir / "build" / "brief-session.jsonl").is_file()
+    load_fixture(fixture_dir)
 
 
 # ---------------------------------------------------------------- expected.md bullets
