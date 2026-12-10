@@ -80,7 +80,10 @@ rule only when the alternative risks hanging or crashing the session.
   A test asserts `cap_skills * cap_per_skill_chars <= ceiling_description_chars`,
   so the three numbers cannot contradict each other again.
 - **`tests/conftest.py`** — every repository path the suite uses, plus
-  `baseline()`. No test builds a path from `__file__` on its own.
+  `baseline()`. A test derives a path itself only to locate a *module's own
+  source* (`tests/test_nudge.py` reads `nudge.__file__` and
+  `context_economy.__file__` to check that each names the other), which is the
+  one thing conftest cannot hand it. Repository paths come from conftest.
 - **The hooks' own caps** (`MAX_LINES`, `MAX_BYTES` in `hooks/session-start`) stay
   in the hook, because it may not have an interpreter to read JSON with. The
   README states both figures and a test asserts the README and the hook agree.
@@ -93,7 +96,11 @@ The knowledge base's own paths — `kb`, `graphify-out`, `.kb-archive` and
 - never redirected by the `PreToolUse` nudge, because the graph does not contain
   them, so a deny would point the model at an index that cannot answer it; and
 - excluded from the without-knowledge-base side of the context-economy eval,
-  because they are the thing being compared against.
+  because they are the thing being compared against — except `checkpoint.md`,
+  which is the opposite case: when it exists it *is* the without-side, since
+  `_without_kb` returns on it before any listing happens, so that member never
+  filters anything there and is in the set for the nudge's sake and to keep one
+  definition rather than two.
 
 The literal is **duplicated** in exactly two places, `EXEMPT_PATHS` in
 `hooks/aus_hooks/nudge.py` and `KB_PATHS` in `eval/context_economy.py`, each with

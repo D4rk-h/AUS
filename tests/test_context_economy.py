@@ -173,7 +173,10 @@ def _link_dir(link, target):
 def test_a_symlink_cycle_terminates_instead_of_looping_forever(tmp_path):
     _write(tmp_path / "src" / "a.py", "a" * 10)
     _link_dir(tmp_path / "src" / "loop", tmp_path)
-    # Without the visited set this never returns; the timeout is the assertion.
+    # Without the visited set the walk recurses into itself. Measured: it does
+    # NOT hang here -- it fails in under a second once the repeated path exceeds
+    # the OS limit -- so the assertions below, not a timeout, are what catch it.
+    # The workflow sets timeout-minutes so that a real hang fails CI anyway.
     files = ce._walk_files(tmp_path)
     assert [p.name for p in files] == ["a.py"]
     assert cold_start_cost(tmp_path).without_kb_chars == 10

@@ -1,6 +1,6 @@
 import json
 
-from conftest import LICENSE_PATH, MARKETPLACE_PATH, NOTICE_PATH, PLUGIN_PATH
+from conftest import LICENSE_PATH, MARKETPLACE_PATH, NOTICE_PATH, PLUGIN_PATH, REPO_ROOT
 
 
 def test_plugin_manifest_declares_required_fields():
@@ -34,7 +34,7 @@ def test_notice_does_not_credit_a_bootstrap_that_does_not_exist():
     assert "installed as an external dependency by the AUS bootstrap" not in text
     assert "/aus-bootstrap is designed but not in" in text
     # And the README already says the user installs it; the two must not disagree.
-    readme = (NOTICE_PATH.parent / "README.md").read_text(encoding="utf-8")
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
     assert "you install yourself with `pip install graphifyy`" in readme
 
 
@@ -42,10 +42,10 @@ def test_pytest_puts_every_import_root_on_the_path():
     """No test inserts sys.path by hand; pyproject.toml is the single home."""
     import re
 
-    toml = (NOTICE_PATH.parent / "pyproject.toml").read_text(encoding="utf-8")
+    toml = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
     pythonpath = re.search(r"^pythonpath = \[(.*)\]$", toml, re.M).group(1)
     assert {s.strip().strip('"') for s in pythonpath.split(",")} == {".", "tests", "hooks"}
-    for test_file in sorted((NOTICE_PATH.parent / "tests").glob("*.py")):
+    for test_file in sorted((REPO_ROOT / "tests").glob("*.py")):
         text = test_file.read_text(encoding="utf-8")
         hand_rolled = re.search(r"^\s*sys\.path\.(insert|append)\(", text, re.M)
         assert not hand_rolled, f"{test_file}: {hand_rolled.group(0).strip()}"

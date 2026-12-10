@@ -28,6 +28,12 @@ def test_it_triggers_on_push_and_pull_request():
     assert set(triggers) == {"push", "pull_request"}
 
 
+def test_the_job_has_a_timeout_so_a_hang_fails_rather_than_stalls():
+    """Nothing in the suite configures a per-test timeout, so this is the net."""
+    (job,) = _workflow()["jobs"].values()
+    assert 0 < job["timeout-minutes"] <= 30
+
+
 def test_it_runs_the_whole_suite_through_one_script():
     (job,) = _workflow()["jobs"].values()
     steps = job["steps"]

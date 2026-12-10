@@ -259,7 +259,9 @@ Order: **(1)** full update of `checkpoint.md` → **(2)** `Status: CLOSED` → *
    grep -rhoE '\[\[[RDF]-[0-9]+\]\]' kb | tr -d '[]' | sort -u | while read id; do
      ls kb/*/"$id"-*.md >/dev/null 2>&1 || echo "broken link: $id"; done  # broken: nothing
    # Secret scan over BOTH committed surfaces, kb/ and checkpoint.md: nothing.
-   grep -rnEi '(api[_-]?key|secret|token|passw(or)?d)[[:space:]]*[:=][[:space:]]*[^[:space:]]{8,}|sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{30,}' kb checkpoint.md
+   # checkpoint.md is passed only if it exists, so a project without one gets
+   # "nothing" rather than grep's "No such file" and exit 2.
+   grep -rnEi '(api[_-]?key|secret|token|passw(or)?d)[[:space:]]*[:=][[:space:]]*[^[:space:]]{8,}|sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{30,}' kb $([ -f checkpoint.md ] && printf checkpoint.md)
    ```
 5. **Update the graph only if an atomic note changed** (`R-`, `D-`, `F-`, `files`, `glossary`, `history`): invoke the `graphify` skill with `./kb --update`, which re-extracts only the changed files (SHA256 cache). If the turn only moved Done / In progress / Pending, rewriting the brief is enough: it is read directly, not through the graph. Do not paste graphify's output into the chat.
    - If graphify fails or is missing, do not block the close. Set `graph: stale` in the brief and retry at the start of the next session.

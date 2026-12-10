@@ -141,10 +141,16 @@ def test_the_chat_rule_names_the_bootstrap_as_an_exception_not_a_contradiction()
 
 
 def test_the_secret_scan_covers_both_committed_surfaces():
-    """Constraint C8 names kb/ AND checkpoint.md, and the skill says to commit both."""
+    """Constraint C8 names kb/ AND checkpoint.md, and the skill says to commit both.
+
+    checkpoint.md has to be passed conditionally: a project without one would
+    otherwise get grep's "No such file" and exit 2 where the checklist says the
+    expected result is "nothing", which reads as a failed check to anyone
+    following the protocol.
+    """
     body = _kb_body()
     scan = next(line for line in body.splitlines() if "ghp_[A-Za-z0-9]{30,}" in line)
-    assert scan.rstrip().endswith(" kb checkpoint.md"), scan
+    assert scan.rstrip().endswith("' kb $([ -f checkpoint.md ] && printf checkpoint.md)"), scan
 
 
 def test_the_structural_headings_are_pinned_to_english():
