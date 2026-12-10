@@ -37,6 +37,18 @@ def aus_plugin_root():
     return REPO_ROOT
 
 
+FIXTURES_DIR = REPO_ROOT / "bench" / "fixtures"
+# The id is deliberately neutral: it travels with the fixture, and a name that
+# described the next step would hand the answer to any arm that saw it.
+FIRST_FIXTURE_ID = "py-textstats"
+
+
+@pytest.fixture
+def first_fixture():
+    """The first benchmark scenario, built by bench/build_fixture.py."""
+    return FIXTURES_DIR / FIRST_FIXTURE_ID
+
+
 LIVE_ENV = "AUS_LIVE_BENCH"
 
 
