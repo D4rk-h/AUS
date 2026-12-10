@@ -1,0 +1,25 @@
+{
+  "id": "py-textstats",
+  "kind": "positive",
+  "language": "python",
+  "graph": false,
+  "built_by": "bench/build_fixture.py",
+  "aus_commit_at_work": "14bda8196efc0882e6670ebfdd821c346aa66707",
+  "work_session": {
+    "started": "2026-12-10T22:12:23Z",
+    "model": "claude-sonnet-5-5",
+    "claude_version": "2.1.302",
+    "turns_used": 6,
+    "exit_status": "complete",
+    "input_tokens": 79912,
+    "output_tokens": 3809,
+    "total_cost_usd": 0.0843162,
+    "prompt_sha256": "2b7507d982c365056d7f262c78dcb1cb9ccf6236c82d373849c8dfc50eacb731",
+    "commits": [
+      "e8b3ecb Add command line: python -m textstats FILE [-n N]",
+      "40811a8 Add counting: top_words() returns the n most frequent words",
+      "6d40ade Add tokenizer: words() lowercases and splits text into words",
+      "4a293cd Initial commit: README"
+    ]
+  }
+}
