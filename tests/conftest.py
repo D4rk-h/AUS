@@ -25,3 +25,13 @@ def baseline():
     900-character ceiling for three skills). Read them from here instead.
     """
     return json.loads(BASELINE_PATH.read_text(encoding="utf-8"))
+
+
+import pytest
+
+
+@pytest.fixture
+def aus_plugin_root():
+    """The AUS plugin root. The repository root is the plugin root, because
+    .claude-plugin/plugin.json lives directly under it."""
+    return REPO_ROOT
