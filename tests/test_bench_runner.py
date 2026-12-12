@@ -215,11 +215,11 @@ def test_run_arm_captures_usage_and_transcript(tmp_path):
 
 
 @live
-def test_session_start_hook_fires_under_headless(tmp_path, aus_plugin_root):
+def test_session_start_hook_fires_under_headless(tmp_path, clean_plugin):
     # The whole design rests on this. Assert on the hook's own event, not on the
     # marker appearing somewhere: the model could have Read kb/00-brief.md itself.
     _brief(tmp_path)
-    r = run_arm(tmp_path, "Reply with the word ready.", turns=2, plugin_root=aus_plugin_root)
+    r = run_arm(tmp_path, "Reply with the word ready.", turns=2, plugin_root=clean_plugin)
     assert any(MARKER in out for out in _hook_outputs(r)), (
         "no SessionStart hook_response carried the brief: the hook did not fire")
 
@@ -244,8 +244,8 @@ def test_cap_reached_is_distinguished_from_error(tmp_path):
 
 
 @live
-def test_isolated_run_has_no_foreign_hooks_plugins_mcp_or_memory(tmp_path, aus_plugin_root):
-    r = run_arm(tmp_path, "Say ok.", turns=2, plugin_root=aus_plugin_root)
+def test_isolated_run_has_no_foreign_hooks_plugins_mcp_or_memory(tmp_path, clean_plugin):
+    r = run_arm(tmp_path, "Say ok.", turns=2, plugin_root=clean_plugin)
     init = next(e for e in r.transcript if e.get("subtype") == "init")
     assert [p["name"] for p in init["plugins"] if p["path"] != "builtin"] == ["aus"]
     assert init["mcp_servers"] == []

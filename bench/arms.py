@@ -83,6 +83,10 @@ def _clone_project(fixture: Fixture, dest: Path) -> None:
 def _copy_kb(fixture: Fixture, workdir: Path) -> None:
     shutil.copytree(fixture.kb, workdir / "kb")
     shutil.copyfile(fixture.checkpoint, workdir / "checkpoint.md")
+    # A graph the protocol wrote at the fixture root belongs to the kb; one inside kb/
+    # was already copied with it. Dropping it would silently strip AUS of its graph.
+    if fixture.graph is not None and fixture.graph.resolve().parent == fixture.root.resolve():
+        shutil.copytree(fixture.graph, workdir / fixture.graph.name)
 
 
 @dataclass(frozen=True)
@@ -90,7 +94,7 @@ class Arm:
     name: str
     with_kb: bool
     with_conversation: bool
-    plugin_root: Path | None   # the source of the plugin; run_all loads a clean copy
+    plugin_source: Path | None   # the repository, NEVER passed to run_arm: stage_plugin copies from it
 
     def stage(self, fixture: Fixture, dest: Path) -> Path:
         """Create a fresh directory under `dest` (itself under the system temp dir) and
@@ -98,7 +102,7 @@ class Arm:
         dest = Path(dest)
         _check_dest(dest)
         dest.mkdir(parents=True, exist_ok=True)
-        workdir = Path(tempfile.mkdtemp(prefix=f"aus-{self.name}-", dir=dest)) / "project"
+        workdir = Path(tempfile.mkdtemp(prefix="bench-", dir=dest)) / "project"
         _clone_project(fixture, workdir)
         if self.with_kb:
             _copy_kb(fixture, workdir)
@@ -107,14 +111,14 @@ class Arm:
     def stage_plugin(self, dest: Path) -> Path:
         """A clean copy of the plugin parts only, so the plugin path leads nowhere near
         bench/ or any answer key."""
-        if self.plugin_root is None:
+        if self.plugin_source is None:
             raise ValueError(f"the {self.name} arm has no plugin")
         dest = Path(dest)
         _check_dest(dest)
         dest.mkdir(parents=True, exist_ok=True)
         root = Path(tempfile.mkdtemp(prefix="aus-plugin-", dir=dest))
         for part in PLUGIN_PARTS:
-            shutil.copytree(self.plugin_root / part, root / part,
+            shutil.copytree(self.plugin_source / part, root / part,
                             ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
         return root
 
@@ -125,9 +129,9 @@ class Arm:
 
 
 ARMS: dict[str, Arm] = {
-    "oracle": Arm("oracle", with_kb=False, with_conversation=True, plugin_root=None),
-    "aus": Arm("aus", with_kb=True, with_conversation=False, plugin_root=REPO_ROOT),
-    "baseline": Arm("baseline", with_kb=False, with_conversation=False, plugin_root=None),
+    "oracle": Arm("oracle", with_kb=False, with_conversation=True, plugin_source=None),
+    "aus": Arm("aus", with_kb=True, with_conversation=False, plugin_source=REPO_ROOT),
+    "baseline": Arm("baseline", with_kb=False, with_conversation=False, plugin_source=None),
 }
 
 
@@ -152,14 +156,16 @@ def run_all(fixture: Fixture, *, prereg: Prereg | None = None) -> dict[str, ArmR
     the runner's job."""
     prereg = prereg or load_prereg()
     runs: dict[str, ArmRun] = {}
-    root = Path(tempfile.mkdtemp(prefix="aus-bench-"))
-    try:
-        for name in prereg.arms:
-            arm = ARMS[name]
-            workdir = arm.stage(fixture, root / name)
-            plugin = arm.stage_plugin(root / f"{name}-plugin") if arm.plugin_root else None
+    for name in prereg.arms:
+        arm = ARMS[name]
+        # One directory per arm, deleted the moment its run returns: while another arm
+        # runs, no finished (or solved) tree is reachable as a sibling or ancestor-sibling.
+        root = Path(tempfile.mkdtemp(prefix="bench-"))
+        try:
+            workdir = arm.stage(fixture, root)
+            plugin = arm.stage_plugin(root) if arm.plugin_source else None
             runs[name] = run_arm(workdir, arm.prompt(fixture, prereg),
                                  turns=prereg.turns, plugin_root=plugin, model=prereg.model)
-    finally:
-        _rmtree(root)
+        finally:
+            _rmtree(root)
     return runs

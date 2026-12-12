@@ -56,10 +56,10 @@ def test_arms_are_exactly_the_three_preregistered_ones():
 
 
 def test_only_aus_has_a_plugin():
-    assert ARMS["baseline"].plugin_root is None
-    assert ARMS["oracle"].plugin_root is None
-    assert ARMS["aus"].plugin_root is not None
-    assert (ARMS["aus"].plugin_root / ".claude-plugin" / "plugin.json").is_file()
+    assert ARMS["baseline"].plugin_source is None
+    assert ARMS["oracle"].plugin_source is None
+    assert (ARMS["aus"].plugin_source / ".claude-plugin" / "plugin.json").is_file()
+    assert not hasattr(ARMS["aus"], "plugin_root"), "plugin_root invited passing the repository on"
 
 
 # ---------------------------------------------------------------- staging
@@ -68,7 +68,7 @@ def test_baseline_has_no_kb_and_no_plugin(fx, tmp_path):
     w = ARMS["baseline"].stage(fx, tmp_path)
     assert not (w / "kb").exists()
     assert not (w / "checkpoint.md").exists()
-    assert ARMS["baseline"].plugin_root is None
+    assert ARMS["baseline"].plugin_source is None
 
 
 def test_baseline_still_gets_the_project_and_its_history(fx, tmp_path):
@@ -170,9 +170,56 @@ def test_the_plugin_an_arm_loads_cannot_lead_to_the_answer_key(fx, tmp_path):
     assert (root / ".claude-plugin" / "plugin.json").is_file()
     assert (root / "hooks" / "hooks.json").is_file() and (root / "skills").is_dir()
     assert not (root / "bench").exists() and not (root / ".git").exists()
+    assert ARMS["oracle"].plugin_source is None
     assert list(root.rglob("expected.md")) == []
     key = (fx.root / "expected.md").read_bytes()
     assert not any(key in p.read_bytes() for p in root.rglob("*") if p.is_file())
+
+
+def test_git_objects_and_history_do_not_hold_the_key_or_the_fixture_path(staged, fx):
+    key = (fx.root / "expected.md").read_bytes()
+    needles = [str(fx.root), fx.root.as_posix(), fx.root.resolve().as_posix(),
+               fx.project.as_posix(), "expected.md", "project.bundle"]
+    for name, w in staged.items():
+        objs = subprocess.run(["git", "cat-file", "--batch-all-objects", "--batch"], cwd=w,
+                              capture_output=True, check=True).stdout
+        patch = subprocess.run(["git", "log", "-p", "--all"], cwd=w, capture_output=True,
+                               check=True).stdout
+        assert len(objs) > 1000 and len(patch) > 100, "the scan saw nothing"
+        for blob in (objs, patch):
+            assert key not in blob, name
+            for n in needles:
+                assert n.encode().lower() not in blob.lower(), f"{name} history names {n}"
+        git = w / ".git"
+        for leftover in ("objects/info/alternates", "ORIG_HEAD", "FETCH_HEAD", "logs"):
+            assert not (git / leftover).exists(), f"{name}: .git/{leftover} exists"
+        assert "origin" not in (git / "packed-refs").read_text(encoding="utf-8") \
+            if (git / "packed-refs").exists() else True
+
+
+def test_no_arm_can_tell_which_arm_it_is_from_its_path(staged):
+    for name, w in staged.items():
+        for part in w.resolve().parts[-2:]:
+            assert not any(a in part.lower() for a in NAMES), f"{name}: {w}"
+    prefixes = {w.parent.name.rsplit("-", 1)[0] for w in staged.values()}
+    assert len(prefixes) == 1, prefixes
+
+
+def test_a_graph_at_the_fixture_root_reaches_the_aus_arm_only(fx, tmp_path):
+    import json
+    import shutil
+    copy = tmp_path / "py-textstats"
+    shutil.copytree(fx.root, copy)
+    (copy / "graphify-out").mkdir()
+    (copy / "graphify-out" / "graph.json").write_text('{"nodes": []}', encoding="utf-8")
+    meta = json.loads((copy / "meta.json").read_text(encoding="utf-8"))
+    meta["graph"] = True
+    (copy / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
+    withgraph = load_fixture(copy)
+    assert withgraph.graph is not None
+    assert (ARMS["aus"].stage(withgraph, tmp_path / "a") / "graphify-out" / "graph.json").is_file()
+    for name in ("oracle", "baseline"):
+        assert not (ARMS[name].stage(withgraph, tmp_path / name) / "graphify-out").exists()
 
 
 # ---------------------------------------------------------------- prompts and budgets
@@ -209,6 +256,15 @@ def _recorded_run_all(fx, monkeypatch, pre):
     seen_workdirs = {}
 
     def fake_run_arm(workdir, prompt, **kw):
+        workdir = Path(workdir)
+        # contamination: no earlier arm's tree may still exist, and nothing but this
+        # arm's own staging is reachable from the directory it was given
+        for earlier in seen_workdirs.values():
+            assert not earlier.exists(), f"{earlier} still exists while another arm runs"
+        arm_root = workdir.parent.parent
+        assert arm_root.resolve() != Path(tempfile.gettempdir()).resolve()
+        assert [p for p in arm_root.iterdir() if p != workdir.parent
+                and not p.name.startswith("aus-plugin-")] == []
         # run_all calls in arm order; recover the arm from the prompt/plugin.
         name = ("oracle" if prompt != pre.resume_prompt
                 else "aus" if kw["plugin_root"] is not None else "baseline")
@@ -276,3 +332,38 @@ def test_every_arm_gets_the_same_budget_and_model(live_runs):
     assert {r.raw["model"] for r in live_runs.values()} == {live_runs["aus"].raw["model"]}
     for r in live_runs.values():
         assert r.turns_used <= pre.turns + 1   # a capped run reports cap + 1
+
+
+# ---------------------------------------------------------------- runner: environment and plugin guard
+
+def test_child_env_is_an_allowlist_that_drops_paths_into_the_repository(tmp_path):
+    from bench.runner import child_env
+    leaky = {"PATH": "/usr/bin", "SystemRoot": "C:\\Windows", "TEMP": str(tmp_path),
+             "HOME": str(tmp_path), "ANTHROPIC_API_KEY": "k",
+             "PWD": str(REPO_ROOT), "OLDPWD": str(REPO_ROOT / "bench" / "fixtures"),
+             "PYTEST_CURRENT_TEST": "x", "VIRTUAL_ENV": str(REPO_ROOT / ".venv"),
+             "PYTHONPATH": str(REPO_ROOT), "CLAUDE_CODE_SESSION_ID": "s"}
+    env = child_env(tmp_path, source=leaky)
+    assert env["PWD"] == str(tmp_path)
+    for gone in ("OLDPWD", "PYTEST_CURRENT_TEST", "VIRTUAL_ENV", "PYTHONPATH", "CLAUDE_CODE_SESSION_ID"):
+        assert gone not in env
+    assert env["PATH"] == "/usr/bin" and env["ANTHROPIC_API_KEY"] == "k" and "SystemRoot" in env
+    assert env["CLAUDE_CODE_DISABLE_CLAUDE_MDS"] == "1"
+
+
+def test_the_real_child_env_points_nowhere_into_the_repository():
+    from bench.runner import child_env
+    repo = REPO_ROOT.resolve().as_posix().lower()
+    env = child_env(Path(tempfile.gettempdir()))
+    for k, v in env.items():
+        assert repo not in v.replace("\\", "/").lower(), k
+
+
+def test_run_arm_refuses_a_plugin_root_outside_temp_or_holding_bench(tmp_path):
+    from bench.runner import run_arm
+    with pytest.raises(ValueError, match="not under"):
+        run_arm(tmp_path, "hi", turns=1, plugin_root=REPO_ROOT)
+    plugin = tmp_path / "p"
+    (plugin / "bench").mkdir(parents=True)
+    with pytest.raises(ValueError, match="bench"):
+        run_arm(tmp_path, "hi", turns=1, plugin_root=plugin)

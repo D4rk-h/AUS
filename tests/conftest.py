@@ -37,6 +37,13 @@ def aus_plugin_root():
     return REPO_ROOT
 
 
+@pytest.fixture
+def clean_plugin(tmp_path):
+    """A clean temp copy of the plugin parts: run_arm refuses the repository itself."""
+    from bench.arms import ARMS
+    return ARMS["aus"].stage_plugin(tmp_path / "plugin")
+
+
 FIXTURES_DIR = REPO_ROOT / "bench" / "fixtures"
 # The id is deliberately neutral: it travels with the fixture, and a name that
 # described the next step would hand the answer to any arm that saw it.

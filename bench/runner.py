@@ -70,6 +70,34 @@ BENCH_TOOLS = "Bash,Read,Edit,Write,Glob,Grep,Skill"
 # every arm equally.
 ISOLATION_ENV = {"CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}
 
+# The child gets an ALLOWLISTED environment, never a copy of ours. With unsandboxed
+# Bash an arm can read its environment, and ours holds PWD/OLDPWD (this repository,
+# from which bench/fixtures/*/expected.md is reachable), PYTEST_CURRENT_TEST,
+# VIRTUAL_ENV, PYTHONPATH and the parent session's own variables. Only what the CLI
+# needs to start, find git-bash, and authenticate passes; matching is case-insensitive
+# (Windows). PWD is then set to the workdir.
+ENV_ALLOW = frozenset(n.upper() for n in (
+    "PATH", "PATHEXT", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "TEMP", "TMP", "TMPDIR",
+    "HOME", "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "APPDATA", "LOCALAPPDATA", "PROGRAMDATA",
+    "PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMW6432", "COMMONPROGRAMFILES",
+    "COMMONPROGRAMFILES(X86)", "COMMONPROGRAMW6432", "ALLUSERSPROFILE", "PUBLIC",
+    "USERNAME", "USERDOMAIN", "COMPUTERNAME", "OS", "NUMBER_OF_PROCESSORS",
+    "PROCESSOR_ARCHITECTURE", "MSYSTEM", "SHELL", "TERM", "LANG", "LC_ALL",
+    "NODE_USE_SYSTEM_CA", "CLAUDE_CODE_GIT_BASH_PATH",
+))
+ENV_ALLOW_PREFIXES = ("ANTHROPIC_",)
+
+
+def child_env(workdir: Path, *, isolate: bool = True, source: dict | None = None) -> dict[str, str]:
+    source = os.environ if source is None else source
+    env = {k: v for k, v in source.items()
+           if k.upper() in ENV_ALLOW or k.upper().startswith(ENV_ALLOW_PREFIXES)}
+    env["PWD"] = str(workdir)
+    if isolate:
+        env.update(ISOLATION_ENV)
+    return env
+
+
 # `result.subtype` values and what they mean for grading.
 _COMPLETE = "success"
 _CAP = "error_max_turns"
@@ -151,6 +179,21 @@ def _status(result: dict) -> str:
     return "error"
 
 
+def _check_plugin_root(plugin_root: Path | None) -> None:
+    """An arm must load a clean COPY of the plugin: a plugin root that is not under the
+    system temp dir, or that holds bench/, is a route to every fixture's expected.md."""
+    if plugin_root is None:
+        return
+    plugin_root = Path(plugin_root)
+    tmp = Path(tempfile.gettempdir()).resolve()
+    if not plugin_root.resolve().is_relative_to(tmp):
+        raise ValueError(f"refusing plugin_root {plugin_root}: not under {tmp}; pass a clean copy "
+                         "(bench.arms.Arm.stage_plugin), never the repository")
+    if (plugin_root / "bench").exists():
+        raise ValueError(f"refusing plugin_root {plugin_root}: it contains bench/, which holds "
+                         "the answer keys")
+
+
 def _check_workdir(workdir: Path, allow_outside_temp: bool) -> None:
     if not workdir.is_dir():
         raise FileNotFoundError(f"workdir does not exist: {workdir}")
@@ -168,12 +211,13 @@ def run_arm(workdir: Path, prompt: str, *, turns: int, plugin_root: Path | None,
             timeout_s: int = DEFAULT_TIMEOUT_S, allow_outside_temp: bool = False) -> ArmRun:
     workdir = Path(workdir)
     _check_workdir(workdir, allow_outside_temp)
+    _check_plugin_root(plugin_root)
     claude = shutil.which("claude")
     if claude is None:
         raise FileNotFoundError("the `claude` CLI is not on PATH")
     cmd = build_command(claude, turns, plugin_root, isolate=isolate, model=model,
                         permission_mode=permission_mode)
-    env = {**os.environ, **(ISOLATION_ENV if isolate else {})}
+    env = child_env(workdir, isolate=isolate)
     try:
         proc = subprocess.run(
             cmd, cwd=workdir, input=prompt.encode("utf-8"),
