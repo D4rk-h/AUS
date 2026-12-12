@@ -49,6 +49,18 @@ def first_fixture():
     return FIXTURES_DIR / FIRST_FIXTURE_ID
 
 
+# The pre-registration: scenarios, arms, budgets and thresholds, committed before
+# any result exists. Its git timestamp is the evidence (spec section 7, control 9).
+PREREG = REPO_ROOT / "bench" / "preregistration.md"
+# Where every result file lives, transcripts included. Each must be first committed
+# after the pre-registration's last commit.
+RESULTS = REPO_ROOT / "bench" / "results"
+
+# Identity for the throwaway git repositories tests build. Signing is off only there:
+# those repositories are deleted with tmp_path and never reach this one.
+GIT_ID = ["-c", "user.name=t", "-c", "user.email=t@t.invalid", "-c", "commit.gpgsign=false"]
+
+
 LIVE_ENV = "AUS_LIVE_BENCH"
 
 

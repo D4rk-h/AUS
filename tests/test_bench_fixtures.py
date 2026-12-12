@@ -21,12 +21,9 @@ import os
 
 from bench.fixtures import (Expected, Fixture, check_build_order, commit_time, is_building,
                             load_fixture, paths_outside)
-from conftest import FIXTURES_DIR, REPO_ROOT
+from conftest import FIXTURES_DIR, GIT_ID, REPO_ROOT
 
 ALL_FIXTURES = sorted(p for p in FIXTURES_DIR.iterdir() if p.is_dir()) if FIXTURES_DIR.is_dir() else []
-
-GIT_ID = ["-c", "user.name=t", "-c", "user.email=t@t.invalid", "-c", "commit.gpgsign=false"]
-
 
 # ---------------------------------------------------------------- helpers
 

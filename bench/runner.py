@@ -40,9 +40,11 @@ from pathlib import Path
 
 DEFAULT_TIMEOUT_S = 600
 
-# One model for every arm. An alias, so the resolved model id is recorded from the
-# session's init event in `raw["model"]`; publish that, not the alias.
-BENCH_MODEL = "sonnet"
+# One model for every arm, pinned to the RESOLVED id (an alias such as "sonnet" can be
+# re-pointed by the provider mid-run, giving interleaved arms different models). It is
+# the id the init event of the committed build transcripts reports, and it must equal
+# `model` in bench/preregistration.md; a test asserts that.
+BENCH_MODEL = "claude-sonnet-5-5"
 
 # Permissions are chosen, not inherited, and identical for every arm: an arm that
 # can run a command while another cannot is a hidden budget difference. A headless
