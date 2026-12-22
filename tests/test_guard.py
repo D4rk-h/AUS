@@ -86,6 +86,10 @@ def test_the_prompt_names_action_target_undo_and_the_skill(project):
     assert "aus:guard" in text
 
 
+def test_the_prompt_says_when_another_repository_is_the_target(project):
+    assert "(in ../other)" in ask(project, "git -C ../other push --force")
+
+
 def test_every_finding_answers_whether_it_can_be_undone(tmp_path):
     for cases in corpus.DANGEROUS.values():
         for case in cases[:6]:

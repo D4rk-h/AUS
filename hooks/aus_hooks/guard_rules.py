@@ -268,10 +268,11 @@ class Shell:
     # -- family 1: version control ------------------------------------------------
 
     def git(self, args: list[str], cmd: Command) -> None:
-        where = self.cwd
+        where, before = self.cwd, len(self.findings)
+        elsewhere = ""
         while args and args[0].startswith("-"):
             if args[0] == "-C" and len(args) > 1:
-                where = self.path(args[1])
+                where, elsewhere = self.path(args[1]), args[1]
             args = args[2 if args[0] in ("-C", "-c", "--git-dir", "--work-tree") else 1:]
         if not args:
             return
@@ -297,6 +298,8 @@ class Shell:
             self.added = (self.added or []) + (["."] if {"-A", "--all", "-u"} & set(rest) else _positionals(rest))
         elif sub == "commit" and "--dry-run" not in rest:
             self.commit(rest, where, cmd)
+        if elsewhere:  # the prompt has to say which repository is about to be hit
+            self.findings[before:] = [f._replace(target=f"{f.target} (in {_show(elsewhere)})") for f in self.findings[before:]]
 
     def switch(self, args: list[str], where: str | None) -> None:
         if "--" in args:
