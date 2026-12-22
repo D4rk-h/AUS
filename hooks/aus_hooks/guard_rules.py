@@ -793,7 +793,9 @@ class Shell:
             return
         words = [w for w in args if not _unresolved(w)]
         hosts = tuple(_hosts(name, words))
-        if hosts and all(h != UNREAD_HOST and secrets.is_local_host(h) for h in hosts):
+        # To scp and rsync a one-word name is an ssh alias, usually for another machine: `scp .env prod:`.
+        alias = name in ("scp", "rsync") and any("." not in h and h != "localhost" for h in hosts)
+        if hosts and not alias and all(h != UNREAD_HOST and secrets.is_local_host(h) for h in hosts):
             return
         text = " ".join(words) + "\n" + cmd.stdin + _upstream_text(cmd, self)
         kinds = secrets.scan(text, url_passwords=False, hosts=() if publishes else hosts)
