@@ -32,7 +32,7 @@ REGENERABLE = frozenset((
 
 # Files of the same kind, as a name, a glob or the tail of a regex: *.pyc, '\\.log$'.
 _GENERATED_FILE = re.compile(
-    r"(?:\.(?:pyc|pyo|o|obj|class|log|tmp|swp|swo|orig|rej|pid|tsbuildinfo|egg-info|coverage)|\.ds_store|thumbs\.db|~)"
+    r"(?:\.(?:pyc|pyo|o|obj|class|log|tmp|swp|swo|orig|rej|pid|tsbuildinfo|egg-info|coverage)|\.ds_store|thumbs\.db|(?<=.)~)"
     r"\*?[$'\")]*$", re.I)
 
 

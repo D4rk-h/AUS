@@ -578,8 +578,18 @@ class Shell:
         """True when a search can only find what is temporary, empty, or made again by a build."""
         if "-empty" in args or not any(self.matters(r) for r in self.find_roots(args)):
             return True
-        wanted = [args[i + 1] for i, a in enumerate(args[:-1]) if a in _FIND_NAMES and args[i - 1] not in ("!", "-not")]
-        return bool(wanted) and all(is_regenerable(w.strip("*") if "/" in w else w) for w in wanted)
+        if "-prune" in args:  # `-name node_modules -prune -o ...` finds everything but node_modules
+            after = args[len(args) - args[::-1].index("-prune"):]
+            args = after[1:] if after[:1] in (["-o"], ["-or"]) else args
+        ways: list[list[str]] = [[]]
+        for a in args:
+            if a in ("-o", "-or") and "(" not in args:
+                ways.append([])
+            else:
+                ways[-1].append(a)
+        named = [[w[i + 1] for i, a in enumerate(w[:-1]) if a in _FIND_NAMES and (i == 0 or w[i - 1] not in ("!", "-not"))] for w in ways]
+        wanted = [n for names in named for n in names]
+        return all(named) and all(is_regenerable(w.strip("*") if "/" in w else w) for w in wanted)
 
     def routine_pipeline(self, upstream: list[Command]) -> bool:
         for c in upstream:
@@ -587,7 +597,9 @@ class Shell:
             if words and _name(words[0]) == "find":
                 return self.routine_find(words[1:])
         # Elsewhere one word is enough: `ls *.log`, `grep '\\.pyc$'`, `Where-Object { $_.Name -eq 'obj' }`.
-        return any(is_regenerable(part) for c in upstream for w in c.words for part in re.split(r"[\s'\"{}(),|]+", w) if part)
+        # A word that says what to leave out is no evidence of what goes in.
+        return any(is_regenerable(part) for c in upstream for w in _selecting(c.words)
+                   for part in re.split(r"[\s'\"{}(),|]+", w) if part)
 
     def matters(self, target: str) -> bool:
         """False for what is temporary or can be generated again."""
@@ -824,6 +836,36 @@ def _positionals_from(args: list[str], takes_value: str) -> list[str]:
     while i < len(args) and args[i].startswith("-"):
         i += 2 if args[i] in eats else 1
     return args[i:]
+
+
+_NOT_THIS = re.compile(r"-[ci]?(?:ne|notlike|notmatch)\s+(?:'[^']*'|\"[^\"]*\"|[^\s)}]+)", re.I)
+
+
+def _selecting(words: list[str]) -> list[str]:
+    """The words of a listing or filter that say what it lets through, not what it leaves out."""
+    name = _name(words[0]) if words else ""
+    if name in ("sed", "tr") or (name in ("grep", "egrep", "fgrep", "rg", "findstr", "select-string", "sls") and any(
+            re.match(r"^(?:-[A-Za-z]*v[A-Za-z]*|--invert-match|-notm.*|//?v)$", w, re.I if name[0] == "f" else 0)
+            or w.lower().startswith("-notm") for w in words[1:])):
+        return []
+    out, i = [], 1
+    while i < len(words):
+        w = words[i]
+        low = w.lower()
+        if low in ("-ne", "-cne", "-ine", "-notlike", "-notmatch", "-notin", "-notcontains", "-i", "-e") and (
+                low not in ("-i", "-e") or (w == "-I" and name == "ls") or (w == "-E" and name in ("fd", "fdfind"))):
+            i += 1
+        elif re.match(r"^-exc?l?u?d?e?$", low):
+            while i + 1 < len(words) and not words[i + 1].startswith("-"):
+                i += 1
+        elif low in ("--exclude", "--ignore", "--hide"):
+            i += 1
+        elif low.startswith(("--exclude=", "--ignore=", "--hide=", ":!", ":^", ":(exclude")):
+            pass
+        elif not re.search(r"!|-not\b|-[ci]?notin\b|-[ci]?notcontains\b", low):
+            out.append(_NOT_THIS.sub(" ", w))
+        i += 1
+    return out
 
 
 def _ps_targets(args: list[str]) -> tuple[list[str], bool]:
