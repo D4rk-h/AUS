@@ -1,7 +1,8 @@
 import pytest
 
-from conftest import SKILLS_DIR, baseline
-from eval.budget import BudgetReport, measure_always_on
+from conftest import COMMANDS_DIR, SKILLS_DIR, baseline
+from eval.budget import BudgetReport, measure_always_on, measure_commands
+from eval.frontmatter import parse_frontmatter
 
 # Every cap lives in eval/baseline.json (spec G1, anti-goal A1). Nothing here
 # keeps its own copy: three test files used to, and one of them disagreed.
@@ -92,3 +93,43 @@ def test_directory_without_skill_md_fails_loudly(tmp_path):
     (tmp_path / "orphan").mkdir()
     with pytest.raises(ValueError, match="orphan"):
         measure_always_on(tmp_path)
+
+
+# --- slash commands: their own ceiling (ruling R24) -------------------------------------
+
+def test_commands_are_within_every_cap():
+    b, r = baseline(), measure_commands(COMMANDS_DIR)
+    assert r.command_count <= b["cap_commands"]
+    assert max(r.per_command.values()) <= b["cap_per_command_chars"]
+    assert r.total_description_chars <= b["ceiling_command_chars"]
+    assert b["cap_commands"] * b["cap_per_command_chars"] <= b["ceiling_command_chars"]
+
+
+def test_the_published_command_measurement_is_the_live_one():
+    assert baseline()["measured_command_chars"] == measure_commands(COMMANDS_DIR).total_description_chars
+
+
+def test_every_command_keeps_its_description_out_of_context():
+    """The README's "expected cost is zero" rests on this one line of frontmatter."""
+    for f in COMMANDS_DIR.glob("*.md"):
+        assert parse_frontmatter(f)["disable-model-invocation"] == "true", f
+
+
+def test_measure_commands_counts_characters_and_includes_subdirectories(tmp_path):
+    (tmp_path / "a.md").write_text("---\ndescription: hello\n---\nbody\n", encoding="utf-8")
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "sub" / "b.md").write_text('---\ndescription: "a: b"\n---\n', encoding="utf-8")
+    r = measure_commands(tmp_path)
+    assert (r.command_count, r.total_description_chars, r.per_command) == (2, 9, {"a": 5, "sub/b": 4})
+
+
+@pytest.mark.parametrize("text", ["---\nmodel: x\n---\n", "no frontmatter\n"])
+def test_a_command_without_a_description_fails_loudly(tmp_path, text):
+    (tmp_path / "bad.md").write_text(text, encoding="utf-8")
+    with pytest.raises(ValueError, match="bad.md"):
+        measure_commands(tmp_path)
+
+
+def test_an_empty_commands_directory_is_not_a_zero(tmp_path):
+    with pytest.raises(ValueError, match="no command files"):
+        measure_commands(tmp_path)

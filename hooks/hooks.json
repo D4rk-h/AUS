@@ -26,6 +26,19 @@
             "async": false
           }
         ]
+      },
+      {
+        "matcher": "^(Bash|PowerShell|Monitor|Write|Edit|NotebookEdit|WebFetch|WebSearch|mcp__.*merge_pull_request)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.cmd\" guard",
+            "powershell": "& \"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.cmd\" guard",
+            "shell": "bash",
+            "timeout": 15,
+            "async": false
+          }
+        ]
       }
     ]
   }

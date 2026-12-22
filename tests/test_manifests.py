@@ -27,12 +27,13 @@ def test_notice_credits_every_upstream():
     for who in ("Jesse Vincent", "Safi Shamsi", "Affaan Mustafa", "D4rk-h"):
         assert who in text
 
-def test_notice_does_not_credit_a_bootstrap_that_does_not_exist():
-    """/aus-bootstrap is designed and deferred; the user installs graphify."""
+def test_notice_says_the_bootstrap_only_offers_graphify():
+    """/aus-bootstrap exists now, and it installs nothing without a yes."""
     text = NOTICE_PATH.read_text(encoding="utf-8")
     assert "pip install graphifyy" in text
     assert "installed as an external dependency by the AUS bootstrap" not in text
-    assert "/aus-bootstrap is designed but not in" in text
+    assert "/aus-bootstrap checks for it and offers to run that command" in text
+    assert "only after the user agrees" in text
     # And the README already says the user installs it; the two must not disagree.
     readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
     assert "you install yourself with `pip install graphifyy`" in readme

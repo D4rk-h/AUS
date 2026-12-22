@@ -153,7 +153,7 @@ def test_denial_reason_identifies_aus_and_points_at_the_off_switch(graph):
     assert "README" in reason
     # The README section the reason sends the reader to has to exist.
     readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
-    assert "## The two hooks" in readme
+    assert "## The three hooks" in readme
     assert "How to switch a hook off" in readme
 
 

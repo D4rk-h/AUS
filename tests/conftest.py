@@ -10,6 +10,7 @@ MARKETPLACE_PATH = REPO_ROOT / ".claude-plugin" / "marketplace.json"
 NOTICE_PATH = REPO_ROOT / "NOTICE"
 LICENSE_PATH = REPO_ROOT / "LICENSE"
 SKILLS_DIR = REPO_ROOT / "skills"
+COMMANDS_DIR = REPO_ROOT / "commands"
 BASELINE_PATH = REPO_ROOT / "eval" / "baseline.json"
 README_PATH = REPO_ROOT / "README.md"
 
