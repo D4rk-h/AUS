@@ -80,7 +80,9 @@ def test_readme_does_not_publish_its_own_cold_start_figure_r43():
     t = _flat()
     assert "not a useful subject" in t
     assert "has no `kb/`" in t
-    assert "dominated by the licence file" in t
+    assert "dominated by the benchmark's recorded transcripts and fixtures" in t
+    largest = cold_start_cost(REPO_ROOT).without_kb_top
+    assert largest and all(name.startswith("bench/") for name, _ in largest), largest
     assert "176043" not in t and "176079" not in t
     # No figure for this repository at all, whatever its value is today.
     assert str(cold_start_cost(REPO_ROOT).without_kb_chars) not in t
@@ -102,11 +104,56 @@ def test_readme_states_the_combined_footprint_r44():
     assert "specific to version 7.0.2 and will drift" in t
 
 
-def test_readme_says_it_was_never_run_live_and_measures_size_only_r45():
-    t = _flat()
-    assert "have never been exercised inside a live Claude Code session" in t
-    assert "The eval measures file size, not behaviour" in t
-    assert "No token saving and no behavioural effect has been demonstrated" in t
+def _verified():
+    t = _text()
+    start = t.index("## What has and has not been verified")
+    return re.sub(r"\s+", " ", t[start:t.index("\n## ", start + 5)])
+
+
+def test_readme_says_what_has_run_live_and_that_the_evals_measure_size_r45():
+    t = _verified()
+    assert "Never used in an interactive session" in t
+    assert "The install flow and the slash commands have never been exercised in Claude Code at all" in t
+    assert "**The guard has never run in a live session of any kind.**" in t
+    assert "the graph redirect ran in three of them and stayed silent" in t
+    assert "as designed and tested, not as experienced" in t
+    assert "The evals in `eval/` measure file size, not behaviour" in t
+    # What the benchmark made false must not survive it.
+    assert "Never run in a live session" not in _flat() and "no live A/B harness" not in _flat()
+
+
+def test_readme_reports_the_benchmark_as_it_came_out():
+    """The figures are recomputed from the committed transcripts, not copied."""
+    from bench.matrix import load_results
+    from bench.prereg import load_prereg
+    from bench.report import build_report
+    from conftest import RESULT_FILE, RESULTS
+    t, pre = _verified(), load_prereg()
+    report = build_report(load_results(RESULTS, pre), pre)
+    more = {}
+    for row in report.per_scenario:
+        aus, base = (row["arms"][a]["first_action_tokens"]["mean"] for a in ("aus", "baseline"))
+        more[row["kind"]] = (aus / base - 1) * 100
+        assert all(a["correct"] == 3 for a in row["arms"].values())
+    assert f"took {more['positive']:.0f}% and {more['negative']:.1f}% more input tokens to the first edit" in t
+    assert "**not met**" in report.render()
+    assert "did not meet its success criterion. No token saving has been demonstrated." in t
+    assert "Every run in every arm was graded correct" in t
+    assert "two tiny projects, with three runs per arm" in t and "not statistically significant" in t
+    # The favourable finding never appears without what limits it.
+    assert "made after the results and not pre-registered" in t
+    assert "those runs could not have, because the specification was only in the conversation" in t
+    link = RESULT_FILE.relative_to(REPO_ROOT).as_posix()
+    assert f"]({link})" in t
+
+
+def test_readme_says_the_benchmark_measured_an_earlier_version():
+    t = _verified()
+    commits = {json.loads(p.read_text(encoding="utf-8"))["harness_commit"]
+               for p in (REPO_ROOT / "bench" / "results" / "records").glob("*.json")}
+    (commit,) = commits
+    assert f"at commit `{commit[:7]}`, before the guard" in t
+    assert "Its figures do not describe this version" in t
 
 
 def test_readme_names_the_314_skill_set_r46():

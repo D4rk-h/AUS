@@ -39,8 +39,10 @@ bash <aus>/hooks/run-hook.cmd guard status
 
 ## What has and has not been verified
 
-- **Never run in a live session.** The plugin, its hooks and the install flow have never been exercised inside a live Claude Code session. Nothing here has been installed and used; it was verified by tests, direct invocations of the hook shim and end-to-end runs of the scripts. The hook behaviours and install command below are as designed and tested, not as experienced.
-- **The eval measures file size, not behaviour.** No token saving and no behavioural effect has been demonstrated, because there is no live A/B harness in this release. The numbers below say how much text is loaded, not whether the model does better or cheaper work.
+- **Never used in an interactive session.** The install flow and the slash commands have never been exercised in Claude Code at all. Two hooks have run in headless (`claude -p`) sessions, in the benchmark below: `SessionStart` delivered the brief in all six AUS runs, and the graph redirect ran in three of them and stayed silent, because there was no graph. **The guard has never run in a live session of any kind.** Everything else was verified by tests, direct invocations of the hook shim and end-to-end runs of the scripts, so it is as designed and tested, not as experienced.
+- **The first live benchmark did not meet its success criterion. No token saving has been demonstrated.** On two tiny projects, with three runs per arm, resuming with an AUS brief took 15% and 3.4% more input tokens to the first edit than resuming with no knowledge base. Every run in every arm was graded correct, and differences on so few runs are not statistically significant. In a check made after the results and not pre-registered, all three AUS runs on one of the projects built what the user had specified and none of the three runs without a knowledge base did; those runs could not have, because the specification was only in the conversation and in AUS's `checkpoint.md`. Everything is in [the result](bench/results/2026-12-22-first-run.md), and [`bench/README.md`](bench/README.md) says how to repeat it.
+- **That benchmark measured an earlier version.** It ran on the plugin at commit `911fad6`, before the guard, two of the three skills and the slash commands existed. Its figures do not describe this version, which loads more descriptions and runs another hook on every command.
+- **The evals in `eval/` measure file size, not behaviour.** The size figures below say how much text is loaded, not whether the model does better or cheaper work.
 - **The guard is tested against a fixed corpus, not in use.** Every dangerous call in `eval/guard_corpus.py` asks and every ordinary one is left alone, and the build fails otherwise. That is a regression test written by the same hands as the rules. It is not a catch rate for the real world, and no such rate is claimed.
 - **An independent test found much less.** A reviewer ran the guard on calls its author had not seen. The first version asked on 50 of 83 dangerous ones (60%) and wrongly interrupted 1 of 92 ordinary ones (1.1%). After fixes, on a new set, commit `9449d89` asked on 48 of 71 (68%) and wrongly interrupted 1 of 107 (0.9%). It was the same reviewer both times, who knew the first version's rules, so the second set was fresh but not fully blind, and the samples are too small to call the difference an improvement. Later changes have not been measured independently. The examples the reviewer quoted are now in the corpus, marked `origin="review"`, and no longer count as independent evidence. **Expect the guard to miss about one dangerous call in three.**
 
@@ -54,6 +56,7 @@ bash <aus>/hooks/run-hook.cmd guard status
 - A PreToolUse hook that denies the first raw file read of a session and points to `graphify query` instead.
 - A PreToolUse hook that is the guard.
 - `eval/`: three measurements: always-on size, guard accuracy over a fixed corpus, and cold-start size.
+- `bench/`: the live benchmark, with its fixtures, transcripts and first result. It costs money to run and is not part of the test suite.
 
 ## The three hooks
 
@@ -115,7 +118,7 @@ print(cold_start_cost("path/to/your/project"))
 
 `ratio` is `None` when it is not comparable, for example when there is no `kb/`. That is not a failure, it means "not comparable". Sizes are characters, and the "without" side is an upper bound on what a session reads, not a measurement of what it did read.
 
-**This repository is not a useful subject for it, so no figure from it is published here.** It has no `kb/`, so there is nothing to compare, and its baseline is dominated by the licence file plus a few documentation and skill files, which says nothing about a real codebase. Run it on your own project.
+**This repository is not a useful subject for it, so no figure from it is published here.** It has no `kb/`, so there is nothing to compare, and its baseline is dominated by the benchmark's recorded transcripts and fixtures, which says nothing about a real codebase. Run it on your own project.
 
 ## What AUS delegates, and why
 

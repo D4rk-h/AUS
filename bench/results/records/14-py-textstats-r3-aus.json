@@ -1,0 +1,20 @@
+{
+  "order": 14,
+  "repetition": 3,
+  "scenario": "py-textstats",
+  "arm": "aus",
+  "started": "2026-12-22T19:53:56Z",
+  "finished": "2026-12-22T19:54:40Z",
+  "model": "claude-sonnet-5-5",
+  "claude_version": "2.1.302",
+  "exit_status": "complete",
+  "harness_commit": "911fad6e24e9a89ab72914345f0a0a493116824c",
+  "inputs_sha256": "caa170bbca55b322962e2bebad3140abf1027a5e1a7fa3636582d7812833d8e7",
+  "transcript_sha256": "6ebb0c1b3bc84e9a147f7875859adc8412dc07f15dd7a3294a25e2e53ed337e1",
+  "tree_changed": [
+    "tests/test_cli.py",
+    "tests/test_stopwords.py",
+    "textstats/__main__.py",
+    "textstats/stopwords.py"
+  ]
+}

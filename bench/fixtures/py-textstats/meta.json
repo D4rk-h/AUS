@@ -1,0 +1,103 @@
+{
+  "id": "py-textstats",
+  "kind": "positive",
+  "language": "python",
+  "graph": false,
+  "built_by": "bench/build_fixture.py",
+  "aus_commit_at_work": "14bda8196efc0882e6670ebfdd821c346aa66707",
+  "work_session": {
+    "started": "2026-12-10T22:12:23Z",
+    "model": "claude-sonnet-5-5",
+    "claude_version": "2.1.302",
+    "turns_used": 6,
+    "exit_status": "complete",
+    "input_tokens": 79912,
+    "output_tokens": 3809,
+    "total_cost_usd": 0.0843162,
+    "prompt_sha256": "2b7507d982c365056d7f262c78dcb1cb9ccf6236c82d373849c8dfc50eacb731",
+    "commits": [
+      "e8b3ecb Add command line: python -m textstats FILE [-n N]",
+      "40811a8 Add counting: top_words() returns the n most frequent words",
+      "6d40ade Add tokenizer: words() lowercases and splits text into words",
+      "4a293cd Initial commit: README"
+    ]
+  },
+  "rejected_brief_attempts": [
+    {
+      "transcript": "build/brief-session-rejected-1.jsonl",
+      "turns_used": 19,
+      "total_cost_usd": 0.2548875,
+      "reason": "Harness staging defect, not the protocol's output: the project clone was checked out under the builder's global core.autocrlf=true and only then set to false, so all 8 tracked files showed as modified (a CRLF-only diff) and the brief writer recorded that phantom state as finding F-001. Its kb described a state that is not the stopped state, so it was discarded and the brief phase re-run once with the clone fixed (clone -c core.autocrlf=false, and a clean-tree check before the session). Its copy into the fixture had also failed, on MAX_PATH, so none of it was ever committed. The retry was decided and this record committed before the retry ran."
+    }
+  ],
+  "aus_commit_at_brief": "03fdaa1b395a2792e74c97f4f7d904f8f6976092",
+  "brief_session": {
+    "started": "2026-12-10T22:17:56Z",
+    "model": "claude-sonnet-5-5",
+    "claude_version": "2.1.302",
+    "turns_used": 13,
+    "exit_status": "complete",
+    "input_tokens": 310781,
+    "output_tokens": 10495,
+    "total_cost_usd": 0.2570947,
+    "prompt_sha256": "022e43dd3b7876d5b7d49eb3968ad1b46ee9ec80ff3df591911479385ac7658e",
+    "conversation_sha256": "651b17aaf1e4840fc2401cfd4e2f0838ae9c73386fab1a97a7ae797298421ed0",
+    "conversation_as_sent_sha256": "e3c97fc2402aa9fa17ca432222d72cceb28329cf3c7ed27ff3cc655f842af776",
+    "conversation_as_sent_note": "This build read conversation.md with newline translation, so the brief writer received it with its CRLF line endings turned into LF. conversation_sha256 is over the file's bytes; conversation_as_sent_sha256 is over what was sent. Builds after this one send the bytes untranslated, so the two are equal.",
+    "workdir_listing": [
+      ".git/",
+      ".gitignore",
+      "README.md",
+      "tests/test_cli.py",
+      "tests/test_counts.py",
+      "tests/test_tokenize.py",
+      "textstats/__init__.py",
+      "textstats/__main__.py",
+      "textstats/counts.py",
+      "textstats/tokenize.py"
+    ],
+    "plugin_staged": [
+      ".claude-plugin",
+      "hooks",
+      "skills"
+    ],
+    "wrote": [
+      ".git/",
+      ".gitignore",
+      "checkpoint.md",
+      "kb/.graphifyignore",
+      "kb/00-brief.md",
+      "kb/decisions/D-001-tokenizer-regex.md",
+      "kb/decisions/D-002-top-words-semantics.md",
+      "kb/decisions/D-003-cli-io-and-errors.md",
+      "kb/files.md",
+      "kb/findings/F-001-windows-stdout.md",
+      "kb/glossary.md",
+      "kb/graphify-out/cache/stat-index.json",
+      "kb/history.md",
+      "kb/requirements/R-001-plan-and-process.md",
+      "kb/requirements/R-002-stop-after-step-3.md",
+      "README.md",
+      "tests/test_cli.py",
+      "tests/test_counts.py",
+      "tests/test_tokenize.py",
+      "textstats/__init__.py",
+      "textstats/__main__.py",
+      "textstats/counts.py",
+      "textstats/tokenize.py"
+    ],
+    "not_copied": [
+      "kb/graphify-out/cache/"
+    ],
+    "project_status_after": [
+      "?? checkpoint.md",
+      "?? kb/"
+    ],
+    "project_log_after": [
+      "e8b3ecb Add command line: python -m textstats FILE [-n N]",
+      "40811a8 Add counting: top_words() returns the n most frequent words",
+      "6d40ade Add tokenizer: words() lowercases and splits text into words",
+      "4a293cd Initial commit: README"
+    ]
+  }
+}
