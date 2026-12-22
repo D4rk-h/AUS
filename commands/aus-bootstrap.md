@@ -1,0 +1,19 @@
+---
+description: "Set AUS up in this project: graphify, kb/, and optional config, each with your consent."
+disable-model-invocation: true
+---
+
+# Set AUS up in this project
+
+Do these in order. **Edit nothing the user has not agreed to in this conversation**: for every step that installs a tool or touches a file outside `kb/` and `checkpoint.md`, show exactly what would change, ask, and accept "no" as a final answer. Skip what is already in place and say so.
+
+1. **graphify.** Run `command -v graphify`. If it is missing, ask before installing it: `uv tool install graphifyy` if `uv` exists, otherwise `pip install graphifyy` (two "y"s; the command is `graphify`). If it cannot be installed, continue: `kb/` works without the graph and is searched with `grep`.
+2. **superpowers.** AUS leaves brainstorming, planning, TDD, debugging and review to it. If no `superpowers:` skill is available in this session, tell the user they can add it from AUS's own marketplace with `/plugin install superpowers@aus`. Do not install it for them.
+3. **The knowledge base.** Follow **Setup (once)** in the `aus:knowledge-base` skill to create `checkpoint.md` and `kb/`. If `kb/` exists already, leave its notes alone and only run the staleness check. Building the graph spends tokens, so ask first.
+4. **The `CLAUDE.md` block.** Offer the block given in step 5 of that same Setup. Show the diff against the project's current `CLAUDE.md`, and append it only after a yes.
+5. **`permissions.deny`.** Offer these for `.claude/settings.json`, as separate choices, merging with whatever is there and never replacing it:
+   - `"Read(~/.claude/projects/**)"` keeps transcripts from being reread. It does not cover reads through the shell.
+   - `"Bash(git push --force *)"` refuses a force-push outright, for a user who wants a refusal instead of the guard's question. It matches that spelling only.
+6. **The guard.** Say what is true: it asks before the actions listed in the `aus:guard` skill, it is a tripwire and not a sandbox, and it arms itself in a repository the first time it catches something there. Nothing to configure.
+
+Finish with a short list: done, already there, declined. Suggest `/aus-eval` to see the numbers.

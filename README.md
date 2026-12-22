@@ -2,23 +2,53 @@
 
 A small Claude Code plugin for **context economy**. Large skill sets put many descriptions in front of the model every session, and their effect is hard to see. For scale: ECC 2.2.3 ships 314 skills (a count of `SKILL.md` files in its `skills/` directory). That is a property of large sets, not a criticism of that project, whose guard work AUS credits below. AUS stays small and ships a tool to measure its own size.
 
-## The guard layer is not in this release
+## The guard: what it covers and what it does not
 
-The design plans a stop-and-ask hook pack for destructive agent actions (force-push, PR merge, destructive SQL, secret and personal-data egress), plus `aus:using-aus`, `/aus-bootstrap`, `/aus-guard`, `/aus-sync` and a live A/B eval harness. **None of that exists yet.** This release gives you no protection against destructive agent actions. Do not install it expecting any.
+A `PreToolUse` hook stops and **asks you** before an action that is hard or impossible to undo. It never refuses on its own and never approves on your behalf. Each prompt starts with `[AUS guard]` and names the action, its target and whether it can be undone.
+
+**It is a tripwire for common destructive commands, not a sandbox.** It reads the command about to run and recognises known shapes. It does not contain anything, and a determined or unusual command gets past it. Keep your backups, your branch protection and your permission rules.
+
+| Family | It asks before | It does not see |
+|---|---|---|
+| Version control | force-push, `--force-with-lease` included; push to the default branch; `gh pr merge`; `git branch -D`; deleting a remote branch; `git reset --hard` | `git branch -d`, which git itself guards; `git checkout -- .`, `git restore`, stash drops |
+| Filesystem | recursive deletes; `git clean -f`; writes outside the workspace through the file tools, a redirect or `tee` | `cp` and `mv` over existing files; cloud, cluster and disk tools; files inside a container |
+| Data | `DROP` of a table, schema, database or column; `TRUNCATE`; `DELETE` without `WHERE`; common database resets; common migration tools pointed at a non-local database URL | SQL run from a program, a console or an MCP server; `UPDATE` without `WHERE` |
+| Secrets and personal data | known key formats, private keys, random-looking labelled credentials, payment cards, IBANs, US social security numbers and Spanish DNIs, going into a file, a commit, a `kb/` note or an outbound request | keys in other formats, short passwords, secrets passed in variables; names, emails, phone numbers and addresses |
+
+Nor does it see what a script, a build target, a git alias or an interpreter one-liner does once it has started. It is deliberately silent on things that look dangerous and are routine: `rm -rf node_modules`, temporary directories, migrations on a local database, a key sent to the service that issued it, a secret written to a git-ignored file.
+
+**It arms itself once per repository.** The first catch in a repository says so, and it keeps asking there from then on. That is remembered in a small file under `~/.claude/aus/guard/`, outside the repository, so a repository cannot switch off its own guard. **In a non-interactive run** nobody can answer, so the action is refused and Claude is given the reason.
+
+**What it costs.** It starts a Python process on every shell command, file write and web fetch: about half a second each on the Windows machine it was written on. **If it cannot run, it says nothing**: with no Python on `PATH`, or on input it cannot parse, the action goes ahead under your ordinary permission settings.
+
+**To switch it off** in one repository, run this inside it, with the path of the installed plugin (or ask Claude, which will find the path in the `aus:guard` skill):
+
+```
+bash <aus>/hooks/run-hook.cmd guard off              # everything; "guard on" undoes it
+bash <aus>/hooks/run-hook.cmd guard off filesystem   # one family: vcs, filesystem, data, secrets
+bash <aus>/hooks/run-hook.cmd guard status
+```
 
 ## What has and has not been verified
 
 - **Never run in a live session.** The plugin, its hooks and the install flow have never been exercised inside a live Claude Code session. Nothing here has been installed and used; it was verified by tests, direct invocations of the hook shim and end-to-end runs of the scripts. The hook behaviours and install command below are as designed and tested, not as experienced.
-- **The eval measures file size, not behaviour.** No token saving and no behavioural effect has been demonstrated, because the live A/B harness is deferred. The numbers below say how much text is loaded, not whether the model does better or cheaper work.
+- **The eval measures file size, not behaviour.** No token saving and no behavioural effect has been demonstrated, because there is no live A/B harness in this release. The numbers below say how much text is loaded, not whether the model does better or cheaper work.
+- **The guard is tested against a fixed corpus, not in use.** Every dangerous call in `eval/guard_corpus.py` asks and every ordinary one is left alone, and the build fails otherwise. That is a regression test written by the same hands as the rules. It is not a catch rate for the real world, and no such rate is claimed.
 
 ## What is in this release
 
-- `skills/knowledge-base/SKILL.md`: one skill that keeps a `kb/` folder of short notes, with `kb/00-brief.md` as the entry point.
+- `aus:knowledge-base`: keeps a `kb/` folder of short notes, with `kb/00-brief.md` as the entry point.
+- `aus:using-aus`: the router. It says which skill fits the moment, superpowers' included.
+- `aus:guard`: what to check before an irreversible action, and how to tune the guard. It reads as complete advice even where no hook runs.
+- `/aus-bootstrap`, `/aus-sync`, `/aus-eval`: set a project up (asking before each change), force a checkpoint and sync, print the measurements. Claude Code may list them as `/aus:aus-bootstrap` and so on.
 - A SessionStart hook that injects `kb/00-brief.md`.
 - A PreToolUse hook that denies the first raw file read of a session and points to `graphify query` instead.
-- `eval/`: two measurements, described below.
+- A PreToolUse hook that is the guard.
+- `eval/`: three measurements: always-on size, guard accuracy over a fixed corpus, and cold-start size.
 
-## The two hooks
+## The three hooks
+
+The guard is described above. These are the other two.
 
 **`SessionStart` injects the brief, under two caps.** When `kb/00-brief.md` exists, the hook puts it into the session before your first message. It injects at most **60 lines and at most 8192 bytes** of it, whichever comes first, and stops reading the file there. A brief over either cap arrives truncated with a notice saying which cap it hit; the notice does not say how much was left out, because the hook does not read the rest to find out. The bound is in bytes as well as lines because 60 lines can be one 2 MB line, and because the file is read before any locale is guaranteed to be set up. AUS's own source header and truncation notice are added on top of those 8192 bytes and are a few hundred bytes more.
 
@@ -30,23 +60,23 @@ The design plans a stop-and-ask hook pack for destructive agent actions (force-p
 
 **How to switch a hook off.** Claude Code has no per-hook toggle, so these are the real options and there is no fourth:
 
-1. **Remove the registration.** Delete the `SessionStart` or `PreToolUse` entry from `hooks/hooks.json` in the installed plugin directory. This is per-machine and editing an installed plugin is not a supported workflow, so a plugin update may put it back.
+1. **Remove the registration.** There are two `PreToolUse` entries: `pre-tool-use` is the graph redirect and `guard` is the guard. Delete the `SessionStart` or `PreToolUse` entry from `hooks/hooks.json` in the installed plugin directory. This is per-machine and editing an installed plugin is not a supported workflow, so a plugin update may put it back.
 2. **Take away what it acts on.** The `SessionStart` hook does nothing without `kb/00-brief.md`; the `PreToolUse` hook does nothing without `graphify-out/graph.json`. Both are per-project and need no plugin surgery.
 3. **Uninstall AUS** with `/plugin`.
 
-AUS deliberately ships no setting that disables a hook while leaving it registered, and this release has no slash command to do it either.
+For these two, AUS deliberately ships no setting that disables a hook while leaving it registered. The guard is the exception, with the per-repository switch shown above, because a gate that cannot be tuned gets uninstalled.
 
 ## The always-on budget, measured
 
-Only skill descriptions load every session; skill bodies load on demand. This release has 1 skill with 296 characters of description. AUS commits to a cap of 3 skills, 300 characters of description each and a ceiling of 900 characters in total, and the test suite fails above any of them. The three numbers are kept consistent by a test: 3 x 300 is exactly the 900 ceiling, so a second skill means shortening the first.
+Only skill descriptions load every session; skill bodies load on demand. This release has 3 skills with 790 characters of description. AUS commits to a cap of 3 skills, 300 characters of description each and a ceiling of 900 characters in total, and the test suite fails above any of them. The three numbers are kept consistent by a test: 3 x 300 is exactly the 900 ceiling, so a fourth skill means replacing one.
 
 | | skills | description characters |
 |---|---|---|
-| AUS (this release) | 1 | 296 |
+| AUS (this release) | 3 | 790 |
 | AUS (cap and ceiling) | 3 | ceiling of 900 characters |
 | superpowers 7.0.2 | 15 | 2317 (mean 154, max 375) |
 
-AUS is not a smaller replacement for superpowers: it is added on top of it, because AUS delegates the development loop to it. The footprint of the recommended setup is 2317 + 296 = 2613 characters, which is more than superpowers alone. The 296 on its own is about 13% of 2317 (the ceiling, 900, would be about 39%), but that share will grow as the guard, the slash commands and `aus:using-aus` ship, so the current number is partly an artifact of what is not built yet, not a permanent property.
+AUS is not a smaller replacement for superpowers: it is added on top of it, because AUS delegates the development loop to it. The footprint of the recommended setup is 2317 + 790 = 3107 characters, which is more than superpowers alone. The 790 on its own is about 34% of 2317 (the ceiling, 900, would be about 39%). The previous release measured 296 because two of the three skills did not exist yet; all three do now.
 
 The superpowers numbers come from running the same `eval/budget.py` over its installed `skills/` directory. They are specific to version 7.0.2 and will drift, because AUS deliberately does not pin superpowers (see below).
 
@@ -55,13 +85,15 @@ What the figure counts, exactly:
 - It counts skill descriptions only.
 - It is measured in characters, which are not tokens. No tokenizer ships in the Python standard library, so characters are a proxy, and the ratio between two sets is more trustworthy than any single number.
 - A skill's `name` is also always-on and is not counted. The three-skill cap bounds how many names there are, not how long they are.
-- When AUS later adds slash commands, their descriptions are also always-on and are not in this figure.
+- The three slash commands are measured apart, with their own ceiling: 250 characters of description, against a ceiling of 300 characters. They all set `disable-model-invocation: true`, which Claude Code documents as keeping a description out of context, so the expected cost is zero and 250 is the worst case. If they were listed, the recommended setup would come to 3357 characters.
 
 Measure it yourself, from the repository root (the `eval` package is not installed, so it is imported from the working directory):
 
 ```
 python -c "from eval.budget import measure_always_on; print(measure_always_on('skills'))"
 ```
+
+or print everything at once, for any project, with `bash scripts/run-evals path/to/your/project`. That is what `/aus-eval` runs.
 
 ## Measuring context economy on your own project
 
@@ -90,9 +122,9 @@ In Claude Code (the only supported target in this release):
 /plugin marketplace add D4rk-h/AUS
 ```
 
-then install `aus`, and `superpowers` if you want the development loop. The knowledge-base skill depends on graphify, which you install yourself with `pip install graphifyy` (a plugin cannot pip-install for you). AUS depends on it and never vendors it.
+then install `aus`, and `superpowers` if you want the development loop. The knowledge-base skill depends on graphify, which you install yourself with `pip install graphifyy` (a plugin cannot pip-install for you). `/aus-bootstrap` checks for it and offers to run that, and sets up the rest of a project the same way: it asks first, every time. AUS depends on it and never vendors it.
 
-**Do not also run `graphify claude install`.** graphify ships a pre-Glob/Grep nudge of its own, and with `--strict` it stops the first raw file read: the same job as AUS's `PreToolUse` hook. Install both and you get two redirects on the same read, which is noise, and noise is what gets a gate switched off (anti-goal A3). AUS's hook supersedes graphify's here, because it is the one with tests behind it: it fires exactly once per session, exempts the knowledge base's own paths, stays inside the project root, and allows the operation on any unexpected condition. If you would rather keep graphify's, remove the `PreToolUse` entry from AUS's `hooks/hooks.json` first, so only one of the two is active. `graphify claude install` also writes a reminder into `CLAUDE.md`, which is independent of the redirect and harmless.
+**Do not also run `graphify claude install`.** graphify ships a pre-Glob/Grep nudge of its own, and with `--strict` it stops the first raw file read: the same job as AUS's `PreToolUse` hook. Install both and you get two redirects on the same read, which is noise, and noise is what gets a gate switched off (anti-goal A3). AUS's hook supersedes graphify's here, because it is the one with tests behind it: it fires exactly once per session, exempts the knowledge base's own paths, stays inside the project root, and allows the operation on any unexpected condition. If you would rather keep graphify's, remove the `PreToolUse` entry from AUS's `hooks/hooks.json` first (the `pre-tool-use` one; leave `guard`), so only one of the two is active. `graphify claude install` also writes a reminder into `CLAUDE.md`, which is independent of the redirect and harmless.
 
 ## Known limitation: no migration from the original skills
 
@@ -105,7 +137,7 @@ pip install -r requirements-dev.txt
 bash scripts/run-tests
 ```
 
-Run these from the repository root: `requirements-dev.txt` is a relative path. `scripts/run-tests` itself works from anywhere, because it changes to the repository root first. It resolves a Python interpreter (`python3` or `python`, whichever the host has), runs `pytest tests -q`, then `bash tests/test_session_start.sh`, and exits non-zero if either fails. `pyproject.toml` anchors pytest to this repository, so `scripts/run-tests`, and pytest runs given paths inside the repository, work from any directory. A bare `pytest` run from elsewhere (your home directory, say) with no path would still adopt that directory's config. The budget tests are a build gate: `.github/workflows/tests.yml` runs `scripts/run-tests` on every push and pull request, so exceeding the skill cap or the description ceiling fails CI rather than passing unnoticed.
+Run these from the repository root: `requirements-dev.txt` is a relative path. `scripts/run-tests` itself works from anywhere, because it changes to the repository root first. It resolves a Python interpreter (`python3` or `python`, whichever the host has), runs `pytest tests -q`, then `bash tests/test_session_start.sh`, and exits non-zero if either fails. `pyproject.toml` anchors pytest to this repository, so `scripts/run-tests`, and pytest runs given paths inside the repository, work from any directory. A bare `pytest` run from elsewhere (your home directory, say) with no path would still adopt that directory's config. The budget tests are a build gate: `.github/workflows/tests.yml` runs `scripts/run-tests` on every push and pull request, so exceeding the skill cap or a description ceiling, or a single guard miss or false positive, fails CI rather than passing unnoticed.
 
 ## How this repository is built
 

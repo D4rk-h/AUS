@@ -7,9 +7,9 @@
   "plugins": [
     {
       "name": "aus",
-      "description": "Amazingly Useful Skill-set: context economy for software work.",
+      "description": "Amazingly Useful Skill-set: context economy and a stop-and-ask guard for software work.",
       "source": "./",
-      "version": "0.1.0"
+      "version": "0.2.0"
     },
     {
       "name": "superpowers",

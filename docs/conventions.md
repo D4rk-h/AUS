@@ -2,8 +2,7 @@
 
 The rules this repository is actually built on. They existed only as comments
 scattered through three files and a ledger nobody outside one work session would
-read; the next piece of work (a guard hook pack) has to make the first of these
-choices four more times, so it is written down here.
+read, so they are written down here.
 
 ## Hooks fail open and silent
 
@@ -21,6 +20,9 @@ is indistinguishable to them from the harness being broken. So:
 - "Allow" means **silence**, never an explicit `"allow"` decision. An explicit
   allow would bypass the user's own permission prompts, which is not AUS's call
   to make.
+- `guard.decide` does the same around its rules, so the guard misses what it cannot
+  parse. Its corpus gate therefore counts the rules that raise: an exception would
+  otherwise look like a perfect score on the safe side.
 - EPIPE is absorbed: on Windows the harness can close stdout early, and
   `printf: write error` must not appear as a startup diagnostic every session.
 
@@ -63,7 +65,7 @@ before `PATH` is usable, so it has shell builtins and nothing else, and there is
 no cheap builtin-only UTF-8 validation; the extglob approach was considered and
 rejected because a pathological match in the hook that runs at every session
 start would replace a quiet drop with a hang, which is worse. It is disclosed in
-the README under "The two hooks" instead of being fixed, and that disclosure is
+the README under "The three hooks" instead of being fixed, and that disclosure is
 the compensating control. Byte-cap truncation does not cause it: a cut landing
 inside a multi-byte character is walked back to a character boundary.
 
@@ -79,6 +81,12 @@ rule only when the alternative risks hanging or crashing the session.
   own copy; three files once did, and one of them disagreed with the other two.
   A test asserts `cap_skills * cap_per_skill_chars <= ceiling_description_chars`,
   so the three numbers cannot contradict each other again.
+  Slash commands have their own three caps and measurement beside these
+  (`*_command*`), so room left by one kind cannot be spent on the other.
+- **`eval/guard_corpus.py`** — what the guard must ask about and what it must leave
+  alone. A rule is changed by adding the case first. One false positive fails the
+  build; so does one miss. Credentials in it are assembled at import, so the file
+  itself holds nothing a secret scanner would report.
 - **`tests/conftest.py`** — every repository path the suite uses, plus
   `baseline()`. A test derives a path itself only to locate a *module's own
   source* (`tests/test_nudge.py` reads `nudge.__file__` and

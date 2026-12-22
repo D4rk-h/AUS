@@ -1,7 +1,9 @@
 import re
 
-from conftest import README_PATH, REPO_ROOT, SKILLS_DIR, baseline
-from eval.budget import measure_always_on
+import pytest
+
+from conftest import COMMANDS_DIR, README_PATH, REPO_ROOT, SKILLS_DIR, baseline
+from eval.budget import measure_always_on, measure_commands
 from eval.context_economy import cold_start_cost
 
 
@@ -65,7 +67,12 @@ def test_readme_states_what_the_budget_counts_r24():
     assert "counts skill descriptions only" in t
     assert "A skill's `name` is also always-on and is not counted" in t
     assert "bounds how many names there are, not how long they are" in t
-    assert "slash commands" in t and "also always-on and are not in this figure" in t
+    commands = measure_commands(COMMANDS_DIR).total_description_chars
+    assert "The three slash commands are measured apart, with their own ceiling" in t
+    assert f"{commands} characters of description, against a ceiling of {baseline()['ceiling_command_chars']} characters" in t
+    assert f"the expected cost is zero and {commands} is the worst case" in t
+    everything = 2317 + measure_always_on(SKILLS_DIR).total_description_chars + commands
+    assert f"would come to {everything} characters" in t
 
 
 def test_readme_does_not_publish_its_own_cold_start_figure_r43():
@@ -90,7 +97,7 @@ def test_readme_states_the_combined_footprint_r44():
     t = _flat()
     assert f"2317 + {r.total_description_chars} = {2317 + r.total_description_chars} characters" in t
     assert "which is more than superpowers alone" in t
-    assert "that share will grow as the guard, the slash commands and `aus:using-aus` ship" in t
+    assert f"about {round(r.total_description_chars / 2317 * 100)}% of 2317" in t
     assert "specific to version 7.0.2 and will drift" in t
 
 
@@ -182,10 +189,51 @@ def test_readme_settles_the_graphify_hook_overlap():
     assert "**Do not also run `graphify claude install`.**" in skill
 
 
-def test_readme_says_the_guard_layer_is_not_in_this_release():
+def _guard_section():
+    t = _text()
+    start = t.index("## The guard: what it covers and what it does not")
+    return t[start:t.index("\n## ", start + 5)]
+
+
+def test_readme_says_what_the_guard_is_and_is_not():
+    g = re.sub(r"\s+", " ", _guard_section())
+    assert "stops and **asks you**" in g
+    assert "It never refuses on its own and never approves on your behalf" in g
+    assert "tripwire for common destructive commands, not a sandbox" in g
+    assert "a determined or unusual command gets past it" in g
+    # Fail-open is a disclosure, not an implementation detail.
+    assert "If it cannot run, it says nothing" in g
+    assert "the action goes ahead under your ordinary permission settings" in g
+    # The old disclosure must not survive the release that made it false.
+    assert "not in this release" not in _flat() and "no protection against" not in _flat()
+
+
+@pytest.mark.parametrize("family,caught,gap", [
+    ("Version control", "force-push", "`git branch -d`"),
+    ("Filesystem", "recursive deletes", "`cp` and `mv`"),
+    ("Data", "`TRUNCATE`", "`UPDATE` without `WHERE`"),
+    ("Secrets and personal data", "private keys", "phone numbers"),
+])
+def test_readme_names_each_family_and_a_gap_in_each(family, caught, gap):
+    (row,) = [line for line in _guard_section().splitlines() if line.startswith(f"| {family} |")]
+    _, _, asks, misses, _ = row.split("|")
+    assert caught in asks and gap in misses
+
+
+def test_readme_gives_the_guard_a_working_off_switch(tmp_path):
+    from aus_hooks import guard, guard_rules
+    g = _guard_section()
+    assert "bash <aus>/hooks/run-hook.cmd guard off" in g
+    assert "one family: " + ", ".join(guard_rules.FAMILIES) in g
+    env = {"HOME": str(tmp_path / "home"), "PATH": ""}
+    assert guard.switch(["off", "filesystem"], str(tmp_path), env) == 0
+    assert (tmp_path / "home/.claude/aus/guard").is_dir() and "~/.claude/aus/guard/" in g
+
+
+def test_readme_does_not_turn_the_corpus_into_a_catch_rate():
     t = _flat()
-    assert "The guard layer is not in this release" in t
-    assert "no protection against destructive agent actions" in t
+    assert "The guard is tested against a fixed corpus, not in use" in t
+    assert "It is not a catch rate for the real world, and no such rate is claimed" in t
 
 
 def test_readme_links_the_conventions_document_and_it_covers_the_rules():

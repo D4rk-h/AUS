@@ -17,14 +17,14 @@ co-listed or linked where it applies.
    Sponsor: https://github.com/sponsors/safishamsi
    Use: an external dependency, which the user installs themselves with
    `pip install graphifyy` (a plugin cannot pip-install for you). It is never
-   vendored. No AUS command installs it: /aus-bootstrap is designed but not in
-   this release.
+   vendored. /aus-bootstrap checks for it and offers to run that command, and
+   only after the user agrees.
 
 3. ECC (Everything Claude Code)
    Author: Affaan Mustafa
    License: MIT
    Source: https://github.com/affaan-m/ECC
-   Use: prior art for the guard hook and direct inspiration for the eval
+   Use: prior art for the guard hook (no code copied) and direct inspiration for the eval
    harness.
 
 4. checkpoint-md and checkpoint-kb

@@ -40,7 +40,7 @@ REASON = (
     '`graphify query "<your question>"` in the shell (add `--budget 1500` to cap the answer) '
     "and read only the files it points to. This is a one-time redirect: "
     "repeat your original Read/Glob/Grep afterwards if the graph did not answer it. "
-    "To stop this happening at all, see \"The two hooks\" in AUS's README."
+    "To stop this happening at all, see \"The three hooks\" in AUS's README."
 )
 
 
