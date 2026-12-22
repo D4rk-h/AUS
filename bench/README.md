@@ -8,8 +8,9 @@ failure, and its token count is left out of the figures instead of improving the
 
 **First result (2026-12-22, `claude-sonnet-5-5`): the criterion was not met.** All three
 arms were scored correct in every run, and AUS used more input tokens than the Baseline,
-not fewer. A check by hand also found that the grader was too lenient with the Baseline on
-one scenario. Both are in
+not fewer. A later check by two Claude agents, not by a person, found that the grader was
+too lenient with the Baseline on one scenario, and that most of AUS's extra whole-run tokens
+there came from a shell fault on the test machine. All of it is in
 [`results/2026-12-22-first-run.md`](results/2026-12-22-first-run.md).
 
 Design: [`docs/specs/2026-12-10-benchmark-design.md`](../docs/specs/2026-12-10-benchmark-design.md).
@@ -38,16 +39,18 @@ the Baseline, the report refuses to publish.
 
 ## What it does not show
 
+- **Only the brief was tested, plus `checkpoint.md` on one scenario.** No run opened a note
+  in `kb/`, loaded the `aus:knowledge-base` skill or updated `kb/` afterwards. The AUS
+  column is a lower bound on what the full protocol costs.
 - **The nudge was never exercised.** Neither fixture has a knowledge graph (building one
-  needs an API key the harness does not have), so the AUS arm tests the `SessionStart`
-  brief injection and the `kb/` files. The `PreToolUse` hook
-  runs but stays silent without a graph.
+  needs an API key the harness does not have), and without one the `PreToolUse` hook stays
+  silent.
 - **`py-textstats` is an easy resumption.** The work session was told where to stop, and
   the project's README names the next feature first, so the Baseline can guess the step.
   Differences there were expected mainly in tokens, and that was written down before any
   run.
 - **Two small scenarios, three runs per arm.** One Python and one JavaScript project, each
-  a few files long, both written for this benchmark by the author of AUS. That supports no
+  a few files long, both written for this benchmark by Claude agents working for the author of AUS. That supports no
   claim about large projects or long conversations, and no claim of statistical
   significance.
 - **The cost of writing the `kb/` is not in the AUS column.** It is a one-off cost paid by
@@ -87,7 +90,9 @@ took about 11 minutes; building `scenario-02` cost another $0.25.
 The harness relies on parts of the CLI that `claude --help` does not document:
 `--max-turns`, and the environment variables `CLAUDE_CODE_DISABLE_CLAUDE_MDS` and
 `CLAUDE_CODE_DISABLE_AUTO_MEMORY`. If a later version changes them the harness may stop
-working or stop isolating the arms; the result names the version it ran on. The live
+working or stop isolating the arms; the result names the version it ran on. `run` also
+refuses to start if the shell does not keep backslashes in a heredoc, as Git Bash did not on
+the machine of the first run. The live
 checks are `AUS_LIVE_BENCH=1 python -m pytest tests/test_bench_runner.py -m live`.
 
 A new scenario is built with `bench/build_fixture.py`, whose docstring gives the order

@@ -41,6 +41,7 @@ def test_every_linked_transcript_is_there(report):
 @pytest.mark.parametrize("path", [RESULT_FILE, BENCH_README], ids=lambda p: p.name)
 @pytest.mark.parametrize("phrase", [
     "The nudge was never exercised",
+    "lower bound", "Only the brief was tested",
     "the project's README names the next feature first",
     "The work session was told where to stop",
     "`CLAUDE_CODE_DISABLE_AUTO_MEMORY`", "`--max-turns`",
@@ -48,3 +49,8 @@ def test_every_linked_transcript_is_there(report):
 ])
 def test_the_mandatory_disclosures_are_in_both_places(path, phrase):
     assert phrase in _flat(path)
+
+
+def test_the_result_says_no_person_checked_it():
+    text = _flat(RESULT_FILE)
+    assert "**No person made this check.**" in text and "The author of AUS has not reviewed it" in text
