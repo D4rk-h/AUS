@@ -13,9 +13,9 @@ Claude Code can also run a check that raises this question by itself; its prompt
 
 | Family | Actions | Before asking, check |
 |---|---|---|
-| `vcs` | Force-push; push to the default branch; merge a pull request; force-delete a branch; delete a remote branch; hard reset | Who else has the branch? Was it reviewed, and did the checks pass? `git status` for work a reset would destroy |
-| `filesystem` | Recursive delete; delete untracked files; write outside the workspace | List the targets first. Is every variable in the path set? Is any of it uncommitted? |
-| `data` | `DROP`, `TRUNCATE`, `DELETE` with no `WHERE`; database reset; a migration on a database that is not local | Which host is it really? Is there a backup newer than the data? Count the rows with a `SELECT` first |
+| `vcs` | Force-push; push to the default branch; merge a pull request, or merge into the default branch locally; force-delete a branch; delete a remote branch, a release or a repository; hard reset; discard every uncommitted change; clear the stash; rewrite history or expire the reflog | Who else has the branch? Was it reviewed, and did the checks pass? `git status` for work a reset would destroy |
+| `filesystem` | Recursive delete, whether by flag, search or pipeline; delete untracked files; sync with deletion; shred; write outside the workspace | List the targets first. Is every variable in the path set? Is any of it uncommitted? |
+| `data` | `DROP`, `TRUNCATE`, `DELETE` or `UPDATE` with no `WHERE`; database reset; a migration on a database that is not local; deleting volumes, buckets, namespaces, cloud databases or a whole managed stack | Which host is it really? Is there a backup newer than the data? Count the rows with a `SELECT` first |
 | `secrets` | An API key, token, private key, password, or personal data going into a commit, a `kb/` note, a file, or a request | Can the value stay in the environment or a git-ignored file, with only its name written down? |
 
 A yes covers the action that was described. It does not cover the next one, a wider target, or the same command tomorrow.
@@ -27,15 +27,17 @@ A yes covers the action that was described. It does not cover the next one, a wi
 3. If the user says no, take the safer route or stop. If they say yes, do exactly what was described and report the result.
 4. If a secret was already committed or sent, say so plainly. It has to be **rotated**: deleting it from the latest commit does not take it back.
 
-Where nobody can answer, as in a non-interactive run, the action is refused and you see the reason. Leave it undone and say so at the end.
+Where nobody can answer, as in a non-interactive run or a mode that never asks, the action is refused. Leave it undone and say so at the end. In a mode that bypasses permissions the question may never appear at all, so the rule at the top is all there is: ask in your reply and wait.
 
 ## What the check does not see
 
 It reads commands and never runs them, so it is a tripwire for common mistakes, **not a sandbox** and no defence against someone who wants to get past it. It does not see:
 
 - what a script, a build target, an alias or an interpreter one-liner does once started;
-- `git branch -d` (git itself refuses to lose work there), `git checkout -- .`, `git restore`, and stash drops;
-- copies and moves over existing files, cloud and cluster deletions, disk tools, and anything inside a container except database commands;
+- a migration file being written with `DROP TABLE` in it, or one run through a project script: say what it drops before running it;
+- `git branch -d` (git itself refuses to lose work there), discarding one named file, dropping one stash, rebases, and pulling another branch into this one;
+- a plain delete of named files or a glob, and a copy, move or redirect over a file that already exists;
+- SQL sent from a program, a console or a connected server, cloud and cluster deletions other than the ones listed above, disk tools, and anything inside a container except database commands;
 - keys in formats it does not know, secrets held in variables, and personal data other than payment cards, IBANs, US social security numbers and Spanish DNIs. Names, emails, phone numbers and addresses pass unremarked.
 
 It stays quiet on purpose for build output and dependency folders, temporary directories, local databases in migrations, a key sent to the service that issued it, and a secret written to a git-ignored file.

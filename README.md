@@ -10,16 +10,23 @@ A `PreToolUse` hook stops and **asks you** before an action that is hard or impo
 
 | Family | It asks before | It does not see |
 |---|---|---|
-| Version control | force-push, `--force-with-lease` included; push to the default branch; `gh pr merge`; `git branch -D`; deleting a remote branch; `git reset --hard` | `git branch -d`, which git itself guards; `git checkout -- .`, `git restore`, stash drops |
-| Filesystem | recursive deletes; `git clean -f`; writes outside the workspace through the file tools, a redirect or `tee` | `cp` and `mv` over existing files; cloud, cluster and disk tools; files inside a container |
-| Data | `DROP` of a table, schema, database or column; `TRUNCATE`; `DELETE` without `WHERE`; common database resets; common migration tools pointed at a non-local database URL | SQL run from a program, a console or an MCP server; `UPDATE` without `WHERE` |
+| Version control | force-push, `--force-with-lease` included; push to the default branch; `gh pr merge`, and a local `git merge` while on the default branch; `git branch -D`; deleting a remote branch, a release or a repository; `git reset --hard`; discarding every change (`git checkout -- .`, `git restore .`); `git stash clear`; `git filter-branch`, `git reflog expire` | `git branch -d`, which git itself guards; discarding one named file; `git stash drop`; `git rebase`; `git pull` of another branch |
+| Filesystem | recursive deletes; `find -delete`, `xargs rm` and piped `Remove-Item`; `git clean -f`; `rsync --delete`; `shred`; writes outside the workspace through the file tools, a redirect or `tee` | a plain `rm` of named files or a glob; `cp`, `mv` or a `>` redirect over an existing file; disk tools; files inside a container |
+| Data | `DROP` of a table, schema, database or column; `TRUNCATE`; `DELETE` and `UPDATE` without `WHERE`; common database resets; common migration tools pointed at a non-local database URL; `docker compose down -v` and volume deletion; `terraform destroy`; `kubectl delete namespace`; recursive `aws s3 rm`; deleting an RDS or DynamoDB database | writing a migration file that contains `DROP TABLE`, and running one through a script such as `npm run migrate`; SQL run from a program, a console or an MCP server; other cloud and cluster deletions |
 | Secrets and personal data | known key formats, private keys, random-looking labelled credentials, payment cards, IBANs, US social security numbers and Spanish DNIs, going into a file, a commit, a `kb/` note or an outbound request | keys in other formats, short passwords, secrets passed in variables; names, emails, phone numbers and addresses |
 
-Nor does it see what a script, a build target, a git alias or an interpreter one-liner does once it has started. It is deliberately silent on things that look dangerous and are routine: `rm -rf node_modules`, temporary directories, migrations on a local database, a key sent to the service that issued it, a secret written to a git-ignored file.
+A redirect that empties an existing file is on that list on purpose: regenerating a file with `>` is constant, ordinary work, and no rule tried here could tell the two apart. Nor does it see what a script, a build target, a git alias or an interpreter one-liner does once it has started. It is deliberately silent on things that look dangerous and are routine: `rm -rf node_modules`, temporary directories, migrations on a local database, a key sent to the service that issued it, a secret written to a git-ignored file.
 
-**It arms itself once per repository.** The first catch in a repository says so, and it keeps asking there from then on. That is remembered in a small file under `~/.claude/aus/guard/`, outside the repository, so a repository cannot switch off its own guard. **In a non-interactive run** nobody can answer, so the action is refused and Claude is given the reason.
+**It arms itself once per repository.** The first catch in a repository says so, and it keeps asking there from then on. That is remembered in a small file under `~/.claude/aus/guard/`, outside the repository, so a repository cannot switch off its own guard. 
 
-**What it costs.** It starts a Python process on every shell command, file write and web fetch: about half a second each on the Windows machine it was written on. **If it cannot run, it says nothing**: with no Python on `PATH`, or on input it cannot parse, the action goes ahead under your ordinary permission settings.
+**What happens to the question depends on the permission mode:**
+
+- **Default, `acceptEdits` and auto**: you are shown the prompt. In auto mode a hook's question goes to you and not to the classifier.
+- **`dontAsk`**: whatever would prompt is denied, so the guard's question is a refusal.
+- **Non-interactive (`-p`)**: refused, with the reason given to Claude, unless a permission host answers (an SDK `canUseTool` callback or `--permission-prompt-tool`).
+- **`bypassPermissions`: do not rely on the guard.** That mode turns most prompts off, and only a hook's `deny` is documented to hold there. This guard returns `ask`.
+
+**What it costs.** It starts a Python process on every shell command, file write and web fetch: about half a second each on the Windows machine it was written on. **If it cannot run, it says nothing**: with no Python on `PATH`, on input it cannot parse, or if it takes longer than its 15-second timeout, the action goes ahead under your ordinary permission settings.
 
 **To switch it off** in one repository, run this inside it, with the path of the installed plugin (or ask Claude, which will find the path in the `aus:guard` skill):
 
@@ -34,6 +41,7 @@ bash <aus>/hooks/run-hook.cmd guard status
 - **Never run in a live session.** The plugin, its hooks and the install flow have never been exercised inside a live Claude Code session. Nothing here has been installed and used; it was verified by tests, direct invocations of the hook shim and end-to-end runs of the scripts. The hook behaviours and install command below are as designed and tested, not as experienced.
 - **The eval measures file size, not behaviour.** No token saving and no behavioural effect has been demonstrated, because there is no live A/B harness in this release. The numbers below say how much text is loaded, not whether the model does better or cheaper work.
 - **The guard is tested against a fixed corpus, not in use.** Every dangerous call in `eval/guard_corpus.py` asks and every ordinary one is left alone, and the build fails otherwise. That is a regression test written by the same hands as the rules. It is not a catch rate for the real world, and no such rate is claimed.
+- **An independent test found much less.** Before this release a reviewer ran the first version of the guard on 175 calls its author had never seen. It asked on 50 of 83 dangerous ones (60%) and wrongly interrupted 1 of 92 ordinary ones (1.1%). Those figures were measured **before** the fixes that followed, and the fixes have not been measured independently since. The examples the reviewer quoted are now in the corpus, marked `origin="review"`, and no longer count as independent evidence. Expect the guard to miss things.
 
 ## What is in this release
 

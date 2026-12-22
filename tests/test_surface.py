@@ -75,6 +75,8 @@ def test_bootstrap_offers_and_never_edits_silently():
     for step in ("graphifyy", "`kb/`", "`CLAUDE.md` block", "`permissions.deny`", "superpowers"):
         assert step in body, step
     assert "never replacing it" in body
+    assert "`kb/` and `checkpoint.md` included" in body
+    assert "Typing this command is not that agreement" in body
 
 
 @pytest.mark.skipif(not shutil.which("bash"), reason="bash not available")

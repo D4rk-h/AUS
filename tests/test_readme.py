@@ -1,3 +1,4 @@
+import json
 import re
 
 import pytest
@@ -204,14 +205,17 @@ def test_readme_says_what_the_guard_is_and_is_not():
     # Fail-open is a disclosure, not an implementation detail.
     assert "If it cannot run, it says nothing" in g
     assert "the action goes ahead under your ordinary permission settings" in g
+    assert "if it takes longer than its 15-second timeout" in g
+    hooks = json.loads((REPO_ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]["PreToolUse"]
+    assert hooks[1]["hooks"][0]["timeout"] == 15
     # The old disclosure must not survive the release that made it false.
     assert "not in this release" not in _flat() and "no protection against" not in _flat()
 
 
 @pytest.mark.parametrize("family,caught,gap", [
     ("Version control", "force-push", "`git branch -d`"),
-    ("Filesystem", "recursive deletes", "`cp` and `mv`"),
-    ("Data", "`TRUNCATE`", "`UPDATE` without `WHERE`"),
+    ("Filesystem", "recursive deletes", "`cp`, `mv` or a `>` redirect"),
+    ("Data", "`TRUNCATE`", "a migration file that contains `DROP TABLE`"),
     ("Secrets and personal data", "private keys", "phone numbers"),
 ])
 def test_readme_names_each_family_and_a_gap_in_each(family, caught, gap):
@@ -228,6 +232,28 @@ def test_readme_gives_the_guard_a_working_off_switch(tmp_path):
     env = {"HOME": str(tmp_path / "home"), "PATH": ""}
     assert guard.switch(["off", "filesystem"], str(tmp_path), env) == 0
     assert (tmp_path / "home/.claude/aus/guard").is_dir() and "~/.claude/aus/guard/" in g
+
+
+def test_readme_says_what_each_permission_mode_does_with_the_question():
+    g = re.sub(r"\s+", " ", _guard_section())
+    assert "In auto mode a hook's question goes to you and not to the classifier" in g
+    assert "**`dontAsk`**: whatever would prompt is denied" in g
+    assert "unless a permission host answers" in g
+    assert "**`bypassPermissions`: do not rely on the guard.**" in g
+    assert "only a hook's `deny` is documented to hold there" in g
+
+
+def test_readme_reports_the_independent_figures_and_when_they_were_taken():
+    t = _flat()
+    assert "It asked on 50 of 83 dangerous ones (60%) and wrongly interrupted 1 of 92 ordinary ones (1.1%)" in t
+    assert "measured **before** the fixes that followed" in t
+    assert "the fixes have not been measured independently since" in t
+
+
+def test_the_readme_and_the_skill_admit_the_same_gaps():
+    readme, skill = _guard_section(), (SKILLS_DIR / "guard" / "SKILL.md").read_text(encoding="utf-8")
+    for gap in ("DROP TABLE", "git branch -d", "redirect", "disk tools", "container", "console", "phone numbers", "interpreter one-liner"):
+        assert gap in readme and gap in skill, gap
 
 
 def test_readme_does_not_turn_the_corpus_into_a_catch_rate():

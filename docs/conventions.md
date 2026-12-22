@@ -85,7 +85,10 @@ rule only when the alternative risks hanging or crashing the session.
   (`*_command*`), so room left by one kind cannot be spent on the other.
 - **`eval/guard_corpus.py`** — what the guard must ask about and what it must leave
   alone. A rule is changed by adding the case first. One false positive fails the
-  build; so does one miss. Credentials in it are assembled at import, so the file
+  build; so does one miss, or one prompt that repeats a secret back. Prompts are
+  built from the verb and its object, never from the whole argument list. Cases with
+  `origin="review"` came from someone else and stopped being independent evidence
+  the moment they were added. Credentials in it are assembled at import, so the file
   itself holds nothing a secret scanner would report.
 - **`tests/conftest.py`** — every repository path the suite uses, plus
   `baseline()`. A test derives a path itself only to locate a *module's own
