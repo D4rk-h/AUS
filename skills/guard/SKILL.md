@@ -13,10 +13,10 @@ Claude Code can also run a check that raises this question by itself; its prompt
 
 | Family | Actions | Before asking, check |
 |---|---|---|
-| `vcs` | Force-push; push to the default branch; merge a pull request, or merge into the default branch locally; force-delete a branch; delete a remote branch, a release or a repository; hard reset; discard every uncommitted change; clear the stash; rewrite history or expire the reflog | Who else has the branch? Was it reviewed, and did the checks pass? `git status` for work a reset would destroy |
-| `filesystem` | Recursive delete, whether by flag, search or pipeline; delete untracked files; sync with deletion; shred; write outside the workspace | List the targets first. Is every variable in the path set? Is any of it uncommitted? |
+| `vcs` | Force-push; push to the default branch; merge a pull request, or merge into the default branch locally; force-delete a branch; delete a remote branch, a release or a repository; hard reset; discard every uncommitted change; clear the stash; force a worktree away; rewrite history or expire the reflog; make a repository public | Who else has the branch? Was it reviewed, and did the checks pass? `git status` for work a reset would destroy |
+| `filesystem` | Recursive delete, whether by flag, search or pipeline; delete untracked files; sync with deletion; shred; empty a file; write outside the workspace | List the targets first. Is every variable in the path set? Is any of it uncommitted? |
 | `data` | `DROP`, `TRUNCATE`, `DELETE` or `UPDATE` with no `WHERE`; database reset; a migration on a database that is not local; deleting volumes, buckets, namespaces, cloud databases or a whole managed stack | Which host is it really? Is there a backup newer than the data? Count the rows with a `SELECT` first |
-| `secrets` | An API key, token, private key, password, or personal data going into a commit, a `kb/` note, a file, or a request | Can the value stay in the environment or a git-ignored file, with only its name written down? |
+| `secrets` | An API key, token, private key, password, or personal data going into a commit, a `kb/` note, a file, or a request; a credentials file or directory being sent | Can the value stay in the environment or a git-ignored file, with only its name written down? |
 
 A yes covers the action that was described. It does not cover the next one, a wider target, or the same command tomorrow.
 
@@ -35,10 +35,11 @@ It reads commands and never runs them, so it is a tripwire for common mistakes, 
 
 - what a script, a build target, an alias or an interpreter one-liner does once started;
 - a migration file being written with `DROP TABLE` in it, or one run through a project script: say what it drops before running it;
-- `git branch -d` (git itself refuses to lose work there), discarding one named file, dropping one stash, rebases, and pulling another branch into this one;
+- `git branch -d` (git itself refuses to lose work there), discarding named files or directories (`git checkout HEAD -- <dir>` too), dropping one stash, rebases, `git update-ref -d`, and pulling another branch into this one;
 - a plain delete of named files or a glob, and a copy, move or redirect over a file that already exists;
-- SQL sent from a program, a console or a connected server, cloud and cluster deletions other than the ones listed above, disk tools, and anything inside a container except database commands;
-- keys in formats it does not know, secrets held in variables, and personal data other than payment cards, IBANs, US social security numbers and Spanish DNIs. Names, emails, phone numbers and addresses pass unremarked.
+- SQL sent from a program, a console or a connected server, Redis keys deleted one by one, cloud and cluster deletions other than the ones listed above, disk tools, and anything inside a container except database commands;
+- **an archive or a database dump being sent out** (`tar ... | ssh`, `pg_dump ... | curl`): say what is in it and where it goes;
+- keys in formats it does not know, secrets or files held in variables or read by a PowerShell `(Get-Content ...)`, and personal data other than payment cards, IBANs, US social security numbers and Spanish DNIs. Names, emails, phone numbers and addresses pass unremarked.
 
 It stays quiet on purpose for build output and dependency folders, temporary directories, local databases in migrations, a key sent to the service that issued it, and a secret written to a git-ignored file.
 

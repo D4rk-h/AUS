@@ -122,6 +122,7 @@ def test_a_password_inside_a_url_never_reaches_the_prompt(project, url):
     "glab mr merge --squash-message {} 3", "git checkout main && git merge -nm {} feat/x", "gh repo delete --new-option {} o/r",
     "aws s3 rm --recursive --sse-c-key {} s3://b/x", "kubectl delete ns prod --client-key {}", "kubectl delete ns --client-key {} prod",
     "docker volume rm --new-option {} data", "dropdb -h h -W {} shop", "dropdb shop -W {}", "mysqladmin -u root drop -f shop {}",
+    "rails {} db:drop", "npx prisma db push --x {} --force-reset",
     "git branch --new-option {} -D old", "git push --force --new-option {} origin feat/x", "bash hooks/run-hook.cmd guard off {}"])
 def test_a_value_before_the_object_is_not_taken_for_it(project, command):
     text = ask(project, command.format(corpus.PASSWORD))

@@ -133,6 +133,7 @@ class Shell:
             saved = []
             for cmd in parse(text, self.ps):
                 if cmd.scope == "(":
+                    self.loop = {k: v for k, v in self.loop.items() if v == ["@"]}
                     saved.append((self.cwd, dict(self.vars)))
                 elif cmd.scope == ")":
                     if saved:
@@ -213,7 +214,8 @@ class Shell:
         m = _VAR.match(words[0])
         if looping or (m and m.end() == len(words[0]) and words[1:2] == ["in"]):  # foreach ($d in 'a','b'), or in @('a','b')
             values = [v for w in words[0 if looping else 2:] for e in self.expand(w) for v in e.split(",") if v]
-            self.loop = {looping or m.group(1): values}
+            listing = _name(values[0]).startswith(("get-", "gci", "ls", "dir")) if values else True
+            self.loop = {} if listing else {looping or m.group(1): values}
             return True
         m = _PS_ASSIGN.match(words[0])
         if not m:
@@ -569,7 +571,10 @@ class Shell:
         targets = [t.strip() for raw in targets for t in _braces(raw)]
         names = {re.sub(r"^\.?[/\\]", "", t).lower() for t in targets}
         built = {"bin", "obj"} <= names or ("bin" in names and self.cwd and os.path.isdir(self.cwd + "/obj"))
-        risky = [t for t in targets if self.matters(t) and not (built and re.fullmatch(r"(\.?[/\\])?bin", t, re.I))]
+        if name == "shred":  # unlike rm, one plain file is the whole point of it
+            risky = [t for t in targets if not is_regenerable(t) and not self.place.is_temporary(self.path(t) or "")]
+        else:
+            risky = [t for t in targets if self.matters(t) and not (built and re.fullmatch(r"(\.?[/\\])?bin", t, re.I))]
         if risky and name == "shred":
             self.add("filesystem", "Overwrite beyond recovery", ", ".join(_show(t) for t in risky[:4]), NO)
         elif risky:
@@ -680,7 +685,7 @@ class Shell:
                 return
             reset = _RESETS.search(line)
             if reset and "--dry-run" not in args:
-                self.add("data", "Reset a database, erasing its contents", reset.group(0), "Only from a backup.")
+                self.add("data", "Reset a database, erasing its contents", _ends(reset.group(0)), "Only from a backup.")
             elif _MIGRATES.search(line) and not re.search(r"--(sql|dry-run|local|pretend|plan|check|fake)\b", line):
                 host = self._remote_database(args, env)
                 if "supabase db push" in line:
@@ -863,6 +868,14 @@ _NETWORK = {"curl", "wget", "http", "https", "xh", "nc", "ncat", "netcat", "scp"
             "invoke-webrequest", "iwr", "invoke-restmethod", "irm", "sendmail", "mail"}
 _PUBLISHES = [[noun, verb] for noun in ("pr", "issue", "release", "gist", "mr", "snippet")
               for verb in ("create", "comment", "edit", "review", "note", "upload")]
+
+
+def _ends(matched: str) -> str:
+    """The fixed first and last words of a match whose middle can hold any option."""
+    words = matched.split()
+    return matched if words[0] not in ("rails", "rake", "flyway") and "--force-reset" not in words else (
+        words[0] + (" ... " if len(words) > 2 else " ") + words[-1])
+
 
 _RESETS = re.compile(
     r"\b(?:rails|rake) (?:\S+ )*db:(?:drop|reset|migrate:reset)\b|\bprisma migrate reset\b|\bprisma db push .*--force-reset\b"

@@ -236,7 +236,7 @@ def test_readme_gives_the_guard_a_working_off_switch(tmp_path):
 
 def test_readme_says_what_each_permission_mode_does_with_the_question():
     g = re.sub(r"\s+", " ", _guard_section())
-    assert "In auto mode a hook's question goes to you and not to the classifier" in g
+    assert "**Auto**: normally you are shown the prompt too, but the mode's classifier can deny the action first" in g
     assert "**`dontAsk`**: whatever would prompt is denied" in g
     assert "unless a permission host answers" in g
     assert "**`bypassPermissions`: do not rely on the guard.**" in g
@@ -245,14 +245,17 @@ def test_readme_says_what_each_permission_mode_does_with_the_question():
 
 def test_readme_reports_the_independent_figures_and_when_they_were_taken():
     t = _flat()
-    assert "It asked on 50 of 83 dangerous ones (60%) and wrongly interrupted 1 of 92 ordinary ones (1.1%)" in t
-    assert "measured **before** the fixes that followed" in t
-    assert "the fixes have not been measured independently since" in t
+    assert "asked on 50 of 83 dangerous ones (60%) and wrongly interrupted 1 of 92 ordinary ones (1.1%)" in t
+    assert "commit `9449d89` asked on 48 of 71 (68%) and wrongly interrupted 1 of 107 (0.9%)" in t
+    assert "fresh but not fully blind" in t and "too small to call the difference an improvement" in t
+    assert "Later changes have not been measured independently" in t
+    assert "miss about one dangerous call in three" in t
 
 
 def test_the_readme_and_the_skill_admit_the_same_gaps():
     readme, skill = _guard_section(), (SKILLS_DIR / "guard" / "SKILL.md").read_text(encoding="utf-8")
-    for gap in ("DROP TABLE", "git branch -d", "redirect", "disk tools", "container", "console", "phone numbers", "interpreter one-liner"):
+    for gap in ("DROP TABLE", "git branch -d", "redirect", "disk tools", "container", "console", "phone numbers", "interpreter one-liner",
+                "named files or directories", "git update-ref -d", "Redis keys", "database dump", "(Get-Content ...)"):
         assert gap in readme and gap in skill, gap
 
 

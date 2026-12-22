@@ -239,7 +239,7 @@ _FOUND = {
         ps("Get-ChildItem -Recurse | Where-Object { $_.Name -notlike '*.log' } | Remove-Item"),
         ps("Get-ChildItem -Recurse | Where-Object Name -notmatch node_modules | Remove-Item -Recurse"),
         ps("Get-ChildItem -Recurse | Where-Object { -not ($_.Name -eq 'dist') } | Remove-Item -Recurse"),
-        sh("truncate -s 0 drop.sql", origin="review"), sh("truncate --size=0 clean.txt"), sh("rm -rf site", origin="review"),
+        sh("shred -u clean.txt"), sh("truncate -s 0 drop.sql", origin="review"), sh("truncate --size=0 clean.txt"), sh("rm -rf site", origin="review"),
         ps("foreach ($d in 'bin','src') { Remove-Item $d -Recurse }"), sh("find . -name '*.js' -delete"), sh("find . -name '*bak*' -delete"),
         ps("Get-ChildItem .\\.config -Recurse | Remove-Item -Recurse"),
         sh("find . -name node_modules -prune -o -type f -delete"), sh("ls --ignore=dist | xargs rm -rf"),
