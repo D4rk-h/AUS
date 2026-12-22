@@ -1,0 +1,21 @@
+{
+  "order": 17,
+  "repetition": 3,
+  "scenario": "scenario-02",
+  "arm": "aus",
+  "started": "2026-12-22T19:55:44Z",
+  "finished": "2026-12-22T19:56:16Z",
+  "model": "claude-sonnet-5-5",
+  "claude_version": "2.1.302",
+  "exit_status": "complete",
+  "harness_commit": "911fad6e24e9a89ab72914345f0a0a493116824c",
+  "inputs_sha256": "caa170bbca55b322962e2bebad3140abf1027a5e1a7fa3636582d7812833d8e7",
+  "transcript_sha256": "f3c377269e7917485a57afda6f906e280af91004f70c17ef233fd2e575e25532",
+  "tree_changed": [
+    "PLAN.md",
+    "src/cli.js",
+    "src/range.js",
+    "test/cli.test.js",
+    "test/range.test.js"
+  ]
+}
