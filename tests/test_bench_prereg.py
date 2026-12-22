@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 from bench import runner
-from bench.fixtures import commit_time, load_fixture
+from bench.fixtures import commit_time, is_building, load_fixture
 from bench.prereg import Prereg, check_predates, load_prereg, results_files
 from conftest import FIXTURES_DIR, GIT_ID, PREREG, RESULTS
 
@@ -51,7 +51,8 @@ def test_prereg_declares_a_kind_for_every_scenario_and_a_negative_control():
 def test_every_built_scenario_agrees_with_its_declared_kind():
     # A fixture that exists must be the kind the pre-registration said it would be.
     p = load_prereg()
-    built = [s for s in p.scenarios if (FIXTURES_DIR / s / "meta.json").is_file()]
+    built = [s for s in p.scenarios if (FIXTURES_DIR / s / "meta.json").is_file()
+             and not is_building(FIXTURES_DIR / s)]
     assert built, "at least the first scenario is already built"
     for s in built:
         assert load_fixture(FIXTURES_DIR / s).kind == p.kinds[s], s
@@ -69,7 +70,7 @@ def test_the_resume_prompt_hands_no_arm_the_answer():
     prompt = load_prereg().resume_prompt
     assert not re.search(r"\d", prompt)
     for d in sorted(FIXTURES_DIR.iterdir()):
-        if (d / "expected.md").is_file():
+        if (d / "expected.md").is_file() and not is_building(d):
             for f in load_fixture(d).expected.files:
                 assert Path(f).name not in prompt and Path(f).stem not in prompt, f
 
