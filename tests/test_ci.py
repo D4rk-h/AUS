@@ -52,3 +52,10 @@ def test_the_readme_claim_of_a_build_gate_points_at_a_real_build():
     t = README_PATH.read_text(encoding="utf-8")
     assert "build gate" in t
     assert ".github/workflows/tests.yml" in t, "the README claims a gate without naming the build"
+
+
+def test_ci_checks_out_the_full_history():
+    """The benchmark's ordering guards read git history and fail on a shallow clone."""
+    (job,) = _workflow()["jobs"].values()
+    checkout = next(s for s in job["steps"] if s.get("uses", "").startswith("actions/checkout"))
+    assert checkout["with"]["fetch-depth"] == 0
