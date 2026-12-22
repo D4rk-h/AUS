@@ -211,9 +211,9 @@ def test_tokens_to_first_action_sum_every_kind_of_input_up_to_the_first_edit():
 
 
 def test_a_message_streamed_in_several_events_is_counted_once():
-    r = _run([("Write", {"file_path": "a.py", "content": ""})])
+    r = _run([("Read", {"file_path": "a.py"}), ("Write", {"file_path": "a.py", "content": ""})])
     r.transcript.insert(1, _msg(0, {"type": "text", "text": "I will"}))
-    assert tokens_to_first_action(r) == 1110
+    assert tokens_to_first_action(r) == 2220
 
 
 def test_writing_the_knowledge_base_is_not_the_first_action_but_is_paid_for():
