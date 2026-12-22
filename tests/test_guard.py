@@ -69,7 +69,11 @@ _ANY = ("git ", "gh ", "glab ", "redis", "dropdb", "mysqladmin", "docker ", "ter
 _CARRIERS = [("--password={}", _ANY), ("--password {}", _ANY), ("--pass {}", _ANY), ("--token {}", _ANY), ("--token={}", _ANY),
              ("--body {}", _ANY), ("--title {}", _ANY), ("--message={}", _ANY), ("-o token={}", _ANY),
              ("-p{}", ("mysqladmin", "dropdb")), ("-a {}", ("redis",)), ("-u root:{}", ("mysqladmin",)),
-             ("-b {}", ("gh ", "glab ")), ("-m {}", ("git merge", "glab "))]
+             ("-b {}", ("gh ", "glab ")), ("-m {}", ("git merge", "glab ")),
+             # clusters, options nothing here knows, and words that belong to nothing
+             ("-sb {}", ("gh pr merge",)), ("-sdb {}", ("gh pr merge",)), ("-ym {}", ("glab mr merge",)),
+             ("--squash-message {}", ("glab mr merge",)), ("--sse-c-key {}", ("aws ",)), ("--client-key {}", ("kubectl",)),
+             ("--some-new-option {}", _ANY), ("-W {}", ("dropdb", "mysqladmin")), ("{}", ("dropdb", "mysqladmin"))]
 
 
 @pytest.mark.parametrize("carrier,tools", _CARRIERS)
@@ -94,6 +98,54 @@ def test_no_argument_added_to_a_dangerous_command_reaches_the_prompt(project, ca
     "x -a {}", "x --password {}", "x --password={}", "x -p{}", "x -u root:{}", "x --token {}", "x --pass '{} b'", "db://u:{}@h/x"])
 def test_redaction_masks_passwords_by_position(text):
     assert corpus.PASSWORD not in guard_secrets.redact(text.format(corpus.PASSWORD))
+
+
+_IN_URLS = ["https://ana:p@{}@github.com/a/b", "https://ana:x/{}@github.com/a/b", "https://ana:{}@github.com/a/b",
+            "https://ana:x?{}@github.com/a/b", "https://{}@github.com/a/b"]
+
+
+@pytest.mark.parametrize("url", _IN_URLS)
+def test_a_password_inside_a_url_never_reaches_the_prompt(project, url):
+    ws, env = project
+    url = url.format(corpus.PASSWORD)
+    for command in (f"git push --force {url}", f"git push --force '{url}' feat/x", f"rsync -a --delete src/ {url}",
+                    f"curl -d 'k={corpus.AWS}' {url}", f"DATABASE_URL={url.replace('https', 'mysql')} alembic upgrade head"):
+        text = ask(project, command)
+        assert text and corpus.PASSWORD not in text, command
+    out = guard.decide({"tool_name": "WebFetch", "cwd": str(ws), "tool_input": {"url": url + "?k=" + corpus.GITHUB}}, env)
+    text = out["hookSpecificOutput"]["permissionDecisionReason"]
+    assert text and corpus.PASSWORD not in text
+
+
+@pytest.mark.parametrize("command", [
+    "gh pr merge -sb {} 3", "gh pr merge -sdb {} 3", "gh pr merge --new-option {} 3", "glab mr merge -ym {} 3",
+    "glab mr merge --squash-message {} 3", "git checkout main && git merge -nm {} feat/x", "gh repo delete --new-option {} o/r",
+    "aws s3 rm --recursive --sse-c-key {} s3://b/x", "kubectl delete ns prod --client-key {}", "kubectl delete ns --client-key {} prod",
+    "docker volume rm --new-option {} data", "dropdb -h h -W {} shop", "dropdb shop -W {}", "mysqladmin -u root drop -f shop {}",
+    "git branch --new-option {} -D old", "git push --force --new-option {} origin feat/x", "bash hooks/run-hook.cmd guard off {}"])
+def test_a_value_before_the_object_is_not_taken_for_it(project, command):
+    text = ask(project, command.format(corpus.PASSWORD))
+    assert text and corpus.PASSWORD not in text
+
+
+@pytest.mark.parametrize("option", ["-Credential", "-Password", "-SomethingNew"])
+def test_powershell_options_nobody_listed_are_taken_to_carry_a_value(project, option):
+    for command in (f"Remove-Item src -Recurse {option} {corpus.PASSWORD}", f"Remove-Item {option} {corpus.PASSWORD} -Recurse -Path src",
+                    f"Remove-Item -Recurse {option} {corpus.PASSWORD}"):
+        text = ask(project, command, tool="PowerShell")
+        assert text and corpus.PASSWORD not in text, command
+
+
+@pytest.mark.parametrize("command,target", [
+    ("gh pr merge 12 --squash", ": 12."), ("gh pr merge -m 12", ": 12."), ("gh pr merge --squash feat/y -R o/r", ": feat/y in o/r."),
+    ("gh pr merge", ": of the current branch."), ("glab mr merge -y 4", ": 4."), ("gh repo delete o/r --yes", ": o/r."),
+    ("gh release delete v1.0 --yes", ": v1.0."), ("dropdb --if-exists shop", ": shop."), ("mysqladmin -u root drop -f shop", ": shop."),
+    ("kubectl delete ns prod", ": ns prod."), ("kubectl delete pvc/data-0", ": pvc data-0."), ("docker volume rm -f a b", ": a and 1 more."),
+    ("aws s3 rm --recursive s3://b/x", ": s3://b/x."), ("git branch -D old", ": old."), ("rsync -av --delete a/ h.com:/b", ": h.com:/b."),
+    ("git checkout main && git merge --no-ff feat/x", ": feat/x."), ("git push -uf origin feat/x", ": git push origin feat/x."),
+    ("gh api -X PUT repos/o/r/pulls/12/merge", ": repos/o/r/pulls/12/merge.")])
+def test_ordinary_targets_are_still_named(project, command, target):
+    assert target in ask(project, command)
 
 
 def test_redaction_covers_personal_data_and_leaves_ordinary_targets_alone():

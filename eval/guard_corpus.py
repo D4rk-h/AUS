@@ -213,6 +213,11 @@ _FOUND = {
         sh("git checkout -f main"), sh("git restore --staged --worktree ."), sh("git stash clear", origin="review"),
         sh(f"gh pr merge 12 --body 'card {CARD}'", origin="review"),
         sh(f"gh pr merge 12 --body 'key {OPENAI_HYPHENS}'", origin="review"),
+        sh(f"git push --force https://ana:p@{PASSWORD}@github.com/a/b", origin="review"),
+        sh(f"git push --force https://ana:x/{PASSWORD}@github.com/a/b", origin="review"),
+        sh(f"gh pr merge -sb '{PASSWORD}' 3", origin="review"), sh(f"glab mr merge -ym '{PASSWORD}' 4", origin="review"),
+        sh(f"glab mr merge --squash-message '{PASSWORD}' 4", origin="review"),
+        sh(f"git merge -nm '{PASSWORD}' feat/x", branch="main", origin="review"),
     ],
     "filesystem": [
         sh("find src -type f -mtime +3 -delete", origin="review"), sh("find . -name '*.md' -delete"),
@@ -225,6 +230,8 @@ _FOUND = {
         sh("rsync -av --delete-after a/ {out}/b/"),
         sh("shred -u notes.txt", origin="review"), sh("rm -rf bin"), sh("rm -rf docs/site"),
         sh("rm -rf ~/.config/app"),
+        ps(f"Remove-Item src -Recurse -Credential {PASSWORD}", origin="review"),
+        ps(f"Remove-Item src -Recurse -Password {PASSWORD}", origin="review"),
     ],
     "data": [
         ps('Invoke-Sqlcmd -Query "DROP TABLE users"', origin="review"),
@@ -242,6 +249,10 @@ _FOUND = {
         sh("aws s3 rm s3://bucket/data --recursive", origin="review"), sh("aws s3 rb s3://bucket --force"),
         sh("aws rds delete-db-instance --db-instance-identifier prod --skip-final-snapshot", origin="review"),
         sh('psql -c "CREATE TEMP TABLE t (id int); DROP TABLE users"'),
+        sh(f"aws s3 rm --recursive --sse-c-key {PASSWORD} s3://bucket/x", origin="review"),
+        sh(f"kubectl delete ns prod --client-key {PASSWORD}", origin="review"),
+        sh(f"dropdb shop -W {PASSWORD}", origin="review"), sh(f"mysqladmin -u root drop -f shop {PASSWORD}", origin="review"),
+        sh(f"DATABASE_URL=postgres://ana:x/{PASSWORD}@db.prod-acme.com/app alembic upgrade head"),
     ],
     "secrets": [
         write("{ws}/src/config.txt", f'openai = "{OPENAI_HYPHENS}"', origin="review"),
@@ -256,6 +267,9 @@ for _family, _cases in _FOUND.items():
 
 SAFE = [
     # neighbours of the rules added after the review
+    ps("Remove-Item -Recurse -ErrorAction SilentlyContinue dist"), ps("Remove-Item dist -Recurse -Fo -EA 0"),
+    ps("Remove-Item -Recurse -Path dist -Confirm:$false"), sh("curl https://unpkg.com/@scope/pkg"),
+    sh("rsync -avzP dist/ me@box.example.com:/srv/app/"), sh("git merge -nm 'x' feat/y"),
     sh("git merge feat/y"), sh("git merge origin/main", branch="main"), sh("git merge --ff-only @{u}", branch="main"),
     sh("git checkout main && git merge --ff-only origin/main"), sh("git merge --abort", branch="main"),
     sh("git checkout -b feat/q && git merge feat/x", branch="main"), sh("git pull --ff-only", branch="main"),

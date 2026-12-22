@@ -157,7 +157,8 @@ def redact(text: str) -> str:
         text = pattern.sub("[redacted]", text)
     for pattern in (_LABELLED, _CARD, _IBAN, _SSN, _DNI):
         text = pattern.sub("[redacted]", text)
-    text = re.sub(r"(://)[^\s/@]{1,300}@", r"\1[redacted]@", text)
+    # To the last @ of the word: a password may hold a raw @ or / of its own.
+    text = re.sub(r"://([^\s\"'`]+)", lambda m: "://[redacted]@" + m.group(1).rsplit("@", 1)[1] if "@" in m.group(1) else m.group(0), text)
     return _SECRET_OPTION.sub(r"\1[redacted]", text)
 
 
