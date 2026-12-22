@@ -214,7 +214,7 @@ def is_building(fixture: Path) -> bool:
     """True for a fixture between its work and brief phases (meta.json
     "status": "building"), which has no kb/ yet and is skipped, with a reason, by
     the order and audit checks. Raises if a fixture marked building already holds
-    a kb/ or checkpoint.md: a finished fixture must not be able to dodge those
+    anything the brief session wrote, or its transcript: a finished fixture must not be able to dodge those
     checks by claiming to be unfinished."""
     path = Path(fixture) / "meta.json"
     try:
@@ -226,7 +226,8 @@ def is_building(fixture: Path) -> bool:
         raise ValueError(f"{path}: status must be one of {STATUSES}, got {status!r}")
     if status != "building":
         return False
-    for part in (Path(fixture) / "kb", Path(fixture) / "checkpoint.md"):
+    for name in ("kb", "checkpoint.md", "graphify-out", "build/brief-session.jsonl"):
+        part = Path(fixture) / name
         if part.exists():
             raise ValueError(f"{path} says building, but the brief's output exists ({part}): "
                              f"a finished fixture cannot be marked building")

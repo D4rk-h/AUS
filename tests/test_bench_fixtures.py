@@ -137,6 +137,16 @@ def test_the_brief_writer_never_touched_the_answer_key(first_fixture):
     assert not any(Path(p).name == "expected.md" for p in listing)
 
 
+def test_fixtures_are_built_from_the_prompts_in_the_builder():
+    """The prompts are fixed in code before a build; the fixture records which one it got."""
+    from bench.build_fixture import SCENARIOS, _sha256
+    for d in ALL_FIXTURES:
+        meta = json.loads((d / "meta.json").read_text(encoding="utf-8"))
+        scenario = SCENARIOS[d.name]
+        assert meta["work_session"]["prompt_sha256"] == _sha256(scenario.work_prompt), d.name
+        assert (meta["kind"], meta["language"]) == (scenario.kind, scenario.language), d.name
+
+
 def test_the_project_keeps_its_real_work_history(first_fixture, tmp_path):
     """B8: a one-commit log would make the baseline a quieter straw man."""
     clone = tmp_path / "clone"
@@ -434,16 +444,13 @@ def test_path_audit_allows_ordinary_commands_in_the_project(command):
 
 # ---------------------------------------------------------------- in-progress fixtures
 
-def _meta_only(tmp_path, status=None, kb=False):
+def _meta_only(tmp_path, status=None):
     fx = tmp_path / "fx"
     fx.mkdir()
     m = {"id": "fx", "kind": "positive", "language": "python", "graph": False}
     if status:
         m["status"] = status
     (fx / "meta.json").write_text(json.dumps(m), encoding="utf-8")
-    if kb:
-        (fx / "kb").mkdir()
-        (fx / "kb" / "00-brief.md").write_text("x\n", encoding="utf-8")
     return fx
 
 
@@ -451,9 +458,13 @@ def test_a_fixture_between_phases_is_building(tmp_path):
     assert is_building(_meta_only(tmp_path, status="building")) is True
 
 
-def test_a_finished_fixture_cannot_be_marked_building(tmp_path):
+@pytest.mark.parametrize("part", ["kb/00-brief.md", "checkpoint.md", "graphify-out/graph.json",
+                                  "build/brief-session.jsonl"])
+def test_a_finished_fixture_cannot_be_marked_building(tmp_path, part):
     """Otherwise "building" would be a way to dodge the order and audit checks."""
-    fx = _meta_only(tmp_path, status="building", kb=True)
+    fx = _meta_only(tmp_path, status="building")
+    (fx / part).parent.mkdir(parents=True, exist_ok=True)
+    (fx / part).write_text("x\n", encoding="utf-8")
     with pytest.raises(ValueError, match=re.escape(str(fx / "meta.json"))):
         is_building(fx)
 

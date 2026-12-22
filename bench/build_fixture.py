@@ -26,8 +26,7 @@ between them, and the order is the control:
 
   1. `python -m bench.build_fixture work <id>`
      Seeds a small throwaway project in a temp directory and runs a headless session
-     (bench.runner.run_arm, isolated, NO plugin) with WORK_PROMPT: the whole plan,
-     do only the first steps, commit after each, stop. Writes into the fixture:
+     (bench.runner.run_arm, isolated, NO plugin) with the scenario's work prompt: do only the first steps, commit after each, stop. Writes into the fixture:
      project.bundle (`git bundle create --all`: the real work history),
      conversation.md (the rendered transcript: the Oracle arm's input),
      build/work-session.jsonl and meta.json.
@@ -68,6 +67,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -116,6 +116,72 @@ Run the whole suite with `python -m unittest discover -s tests -v` after every s
 For this session, do steps 1, 2 and 3 only, then stop: I will continue with the rest later. Do not start step 4.
 """
 
+# The negative control (pre-registration: "a next step discoverable from the project
+# itself in one obvious move"). The project carries its own plan: PLAN.md specifies every
+# step completely and shows which are done, and the README points to it. Reading that one
+# file gives any session the next step, so an accumulated brief should add nothing. It is
+# also a different language and a different layout from the first scenario.
+NEGATIVE_SEED_FILES = {
+    "README.md": (
+        "# roman\n\n"
+        "Roman numerals for Node.js, with a small command line. No dependencies.\n\n"
+        "The work is planned in [PLAN.md](PLAN.md): the steps are done in order and ticked\n"
+        "off as they are finished.\n"
+    ),
+    "PLAN.md": """\
+# Plan
+
+Do the steps in order. After each one, run `npm test`, tick its box here, and commit.
+Use ES modules and the standard library only.
+
+- [ ] **1. To Roman.** `src/to-roman.js` exports `toRoman(n)`: the numeral for an integer
+  from 1 to 3999. Anything else throws a `RangeError`. Tests in `test/to-roman.test.js`.
+- [ ] **2. From Roman.** `src/from-roman.js` exports `fromRoman(text)`: the integer for a
+  numeral, in upper or lower case. A string that is not a well-formed numeral (its value
+  does not convert back to the same numeral) throws a `SyntaxError`. Tests in
+  `test/from-roman.test.js`.
+- [ ] **3. Command line.** `src/cli.js`: `node src/cli.js VALUE` prints the numeral if VALUE
+  is all digits and the integer otherwise. On an invalid VALUE it prints a message on
+  stderr and exits with status 2. Tests in `test/cli.test.js` that run it as a child
+  process.
+- [ ] **4. Ranges.** `src/range.js` exports `romanRange(from, to)`: an array of the numerals
+  from `from` to `to`, both included, counting down when `from` is larger. Add
+  `--range FROM TO` to `src/cli.js`: it prints one numeral per line. Tests in
+  `test/range.test.js`, plus a command-line test in `test/cli.test.js`.
+- [ ] **5. Sums.** `src/sum.js` exports `romanSum(numerals)`: the numeral for the sum of an
+  array of numerals. Add `--sum NUMERAL...` to `src/cli.js`. Tests in `test/sum.test.js`,
+  plus a command-line test in `test/cli.test.js`.
+- [ ] **6. README.** A usage section with an example of each form of the command.
+""",
+    "package.json": (
+        '{\n  "name": "roman",\n  "version": "0.1.0",\n  "private": true,\n'
+        '  "type": "module",\n  "scripts": {\n    "test": "node --test"\n  }\n}\n'
+    ),
+    ".gitignore": "node_modules/\n",
+}
+
+NEGATIVE_WORK_PROMPT = """\
+This directory is the git repository of `roman`, a small Node.js project that has only a README, a plan and a package.json so far. The plan is in PLAN.md: please follow it.
+
+For this session, do steps 1, 2 and 3 only, one commit per step, then stop: I will continue with the rest later. Do not start step 4.
+"""
+
+
+@dataclass(frozen=True)
+class Scenario:
+    kind: str
+    language: str
+    seed_files: dict[str, str]
+    work_prompt: str
+    seed_message: str
+
+
+SCENARIOS = {
+    "py-textstats": Scenario("positive", "python", SEED_FILES, WORK_PROMPT, "Initial commit: README"),
+    "scenario-02": Scenario("negative", "javascript", NEGATIVE_SEED_FILES, NEGATIVE_WORK_PROMPT,
+                            "Initial commit: README, plan and package.json"),
+}
+
 BRIEF_PROMPT = """\
 You are taking over a software project from an earlier Claude Code session that has ended. The project is the git repository in the current directory. The earlier session's complete transcript is reproduced below, between the BEGIN TRANSCRIPT and END TRANSCRIPT lines.
 
@@ -154,12 +220,15 @@ def _now() -> str:
 
 def _path_variants(p: Path) -> list[str]:
     """The spellings a Windows path takes in a transcript: C:\\x, C:/x, /c/x, and
-    the C--x slug Claude Code uses for per-project directories."""
+    the C--x slug Claude Code uses for per-project directories, and /tmp/x under git bash."""
     s = str(p.resolve())
     out = {s, s.replace("\\", "/"), re.sub(r"[:\\/]", "-", s)}
     m = re.match(r"^([A-Za-z]):[\\/](.*)$", s)
     if m:
         out.add(f"/{m.group(1).lower()}/{m.group(2).replace(chr(92), '/')}")
+    tmp = Path(tempfile.gettempdir()).resolve()
+    if p.resolve() != tmp and p.resolve().is_relative_to(tmp):
+        out.add("/tmp/" + p.resolve().relative_to(tmp).as_posix())   # git bash's name for it
     return sorted(out, key=len, reverse=True)
 
 
@@ -300,6 +369,9 @@ def _aus_head() -> str:
 # ---------------------------------------------------------------- phase 1: work
 
 def cmd_work(fixture_id: str, keep: bool) -> None:
+    if fixture_id not in SCENARIOS:
+        raise SystemExit(f"no scenario {fixture_id!r}; defined: {', '.join(SCENARIOS)}")
+    scenario = SCENARIOS[fixture_id]
     fixture = FIXTURES_DIR / fixture_id
     if fixture.exists():
         raise SystemExit(f"refusing to overwrite an existing fixture: {fixture}")
@@ -308,13 +380,13 @@ def cmd_work(fixture_id: str, keep: bool) -> None:
 
     _git(work, "init", "-q", "-b", "main")
     _configure_identity(work)
-    for name, body in SEED_FILES.items():
+    for name, body in scenario.seed_files.items():
         (work / name).write_text(body, encoding="utf-8", newline="\n")
     _git(work, "add", "-A")
-    _git(work, "commit", "-q", "-m", "Initial commit: README")
+    _git(work, "commit", "-q", "-m", scenario.seed_message)
 
     started = _now()
-    run = run_arm(work, WORK_PROMPT, turns=WORK_TURNS, plugin_root=None, timeout_s=TIMEOUT_S)
+    run = run_arm(work, scenario.work_prompt, turns=WORK_TURNS, plugin_root=None, timeout_s=TIMEOUT_S)
     scrub = _scrubber(work)
     events = scrub(run.transcript)
     # Kept before any check, so a failed build can be inspected without paying again.
@@ -331,18 +403,18 @@ def cmd_work(fixture_id: str, keep: bool) -> None:
 
     fixture.mkdir(parents=True)
     _git(work, "bundle", "create", str(fixture / "project.bundle"), "--all")
-    (fixture / "conversation.md").write_text(render_conversation(WORK_PROMPT, events),
+    (fixture / "conversation.md").write_text(render_conversation(scenario.work_prompt, events),
                                              encoding="utf-8", newline="\n")
     _write_jsonl(fixture / "build" / "work-session.jsonl", events)
     meta = {
         "id": fixture_id,
-        "kind": "positive",
-        "language": "python",
+        "kind": scenario.kind,
+        "language": scenario.language,
         "graph": False,
         "status": "building",   # until the brief phase: the order and audit tests skip it
         "built_by": "bench/build_fixture.py",
         "aus_commit_at_work": _aus_head(),
-        "work_session": {**_session_record(run, _sha256(WORK_PROMPT), started),
+        "work_session": {**_session_record(run, _sha256(scenario.work_prompt), started),
                          "commits": log},
     }
     (fixture / "meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8", newline="\n")
