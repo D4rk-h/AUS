@@ -16,6 +16,11 @@ there came from a shell fault on the test machine. All of it is in
 Design: [`docs/specs/2026-12-10-benchmark-design.md`](../docs/specs/2026-12-10-benchmark-design.md).
 What was fixed before any run: [`preregistration.md`](preregistration.md).
 
+**These figures do not describe the current version of AUS.** They were measured on the
+plugin at commit `911fad6`, before the guard, `aus:using-aus`, `aus:guard` and the slash
+commands existed. The current version loads more descriptions and runs another hook on
+every command.
+
 ## What it does
 
 Each scenario in `fixtures/` is real work stopped half way: the project with its git
