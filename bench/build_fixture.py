@@ -21,8 +21,8 @@ not an adversary trying to find the answer key.
 
 How a scenario is built is the benchmark's main fairness control: if the brief AUS
 reads was written by something that knew the answer, the result is invalid in a way
-no number would reveal. So the build is mechanical, in two phases with a human step
-between them, and the order is the control:
+no number would reveal. So the build is mechanical, in two phases with an unmeasured
+step between them, and the order is the control:
 
   1. `python -m bench.build_fixture work <id>`
      Seeds a small throwaway project in a temp directory and runs a headless session
@@ -31,7 +31,8 @@ between them, and the order is the control:
      conversation.md (the rendered transcript: the Oracle arm's input),
      build/work-session.jsonl and meta.json.
 
-  2. A person writes expected.md (the concrete next step) and COMMITS it, with
+  2. Whoever stops the work writes expected.md (the concrete next step; for both current
+     fixtures a Claude agent did, not a person) and COMMITS it, with
      everything phase 1 wrote. Phase 3 refuses to run until that is true.
 
   3. `python -m bench.build_fixture brief <id>`
@@ -46,9 +47,10 @@ between them, and the order is the control:
      into the fixture UNEDITED. Its transcript is audited: if any tool input names a
      path outside the project or the plugin copy, or the transcript names
      expected.md or bench/fixtures anywhere, the build fails and nothing is copied.
-     The path check can be a false alarm (`cd kb`, then `../checkpoint.md`): a person
-     then reads the transcript and either rejects the build or records the exact hits
-     and a finding with `accept`, which reuses the session that ran.
+     The path check can be a false alarm (`cd kb`, then `../checkpoint.md`). The
+     transcript then has to be read, and the build is either rejected or finished with
+     `accept`, which records the hits, the finding and who read it, and reuses the
+     session that ran. For scenario-02 the reader was the Claude agent building it.
 
   4. Commit the kb/ in a separate commit. `check_build_order` then holds: expected.md's
      last commit precedes, by time and by ancestry, the first commit of kb/,
@@ -311,6 +313,13 @@ def _write_jsonl(path: Path, events: list[dict]) -> None:
             fh.write(json.dumps(e, ensure_ascii=False) + "\n")
 
 
+def for_storage(events: list[dict]) -> list[dict]:
+    """Drop what says something about the account or the machine and nothing about the
+    session: rate-limit notices and the path of the CLI's local socket."""
+    return [{k: v for k, v in e.items() if k != "messaging_socket_path"}
+            for e in events if e.get("type") != "rate_limit_event"]
+
+
 def _session_record(run, prompt_sha: str, started: str) -> dict:
     return {
         "started": started,
@@ -393,7 +402,7 @@ def cmd_work(fixture_id: str, keep: bool) -> None:
     started = _now()
     run = run_arm(work, scenario.work_prompt, turns=WORK_TURNS, plugin_root=None, timeout_s=TIMEOUT_S)
     scrub = _scrubber(work)
-    events = scrub(run.transcript)
+    events = for_storage(scrub(run.transcript))
     # Kept before any check, so a failed build can be inspected without paying again.
     _write_jsonl(Path(tempfile.gettempdir()) / f"aus-bench-{fixture_id}-work.jsonl", events)
 
@@ -448,6 +457,34 @@ def _kept(fixture_id: str) -> Path:
     return Path(tempfile.gettempdir()) / f"aus-bench-{fixture_id}-brief.jsonl"
 
 
+def _state(fixture_id: str) -> Path:
+    return Path(tempfile.gettempdir()) / f"aus-bench-{fixture_id}-brief-state.json"
+
+
+def _digests(project: Path) -> dict[str, str]:
+    """A hash of every file the brief session wrote that would be copied."""
+    files = [project / "checkpoint.md"]
+    for d in ("kb", "graphify-out"):
+        files += sorted(p for p in (project / d).rglob("*"))
+    return {p.relative_to(project).as_posix(): hashlib.sha256(_long(p).read_bytes()).hexdigest()
+            for p in files if _long(p).is_file()}
+
+
+def _stop_for_a_reader(fixture_id: str, project: Path, started: str, listing: list[str],
+                       outside: list[str]) -> None:
+    """Record exactly what the session left, so that `accept` can only finish that."""
+    _state(fixture_id).write_text(json.dumps({
+        "fixture": fixture_id, "aus_commit": _aus_head(), "started": started, "project": str(project),
+        "listing": listing, "transcript_sha256": hashlib.sha256(_kept(fixture_id).read_bytes()).hexdigest(),
+        "wrote": _digests(project),
+    }, indent=2) + "\n", encoding="utf-8", newline="\n")
+    raise SystemExit(
+        f"the brief session's tool inputs name paths outside its workdir: {outside}. The build is not "
+        f"shown blind; nothing was copied. Someone must read every tool call in {_kept(fixture_id)}. If "
+        f"none reached the answer key, keep this brief (never re-run for a better one):\n"
+        f"  python -m bench.build_fixture accept {fixture_id} --reader 'who read it' --finding '...'")
+
+
 def cmd_brief(fixture_id: str, keep: bool) -> None:
     fixture = FIXTURES_DIR / fixture_id
     _require_committed_answer_key(fixture)
@@ -479,41 +516,49 @@ def cmd_brief(fixture_id: str, keep: bool) -> None:
     started = _now()
     run = run_arm(project, prompt, turns=BRIEF_TURNS, plugin_root=plugin, timeout_s=TIMEOUT_S)
     scrub = _scrubber(project, plugin)
-    events = scrub(run.transcript)
+    events = for_storage(scrub(run.transcript))
     _write_jsonl(_kept(fixture_id), events)
 
     outside = paths_outside(events, ["<project>", "<plugin>"])
     if outside:
-        raise SystemExit(
-            f"the brief session's tool inputs name paths outside its workdir: {outside}. The build is not "
-            f"shown blind; nothing was copied. A person must read every tool call in {_kept(fixture_id)}. If "
-            f"none reached the answer key, keep this brief (never re-run for a better one):\n"
-            f"  python -m bench.build_fixture accept {fixture_id} --project {project} --started {started} "
-            f"--finding '...'")
-    _finish_brief(fixture, project, events, started, listing, None)
+        _stop_for_a_reader(fixture_id, project, started, listing, outside)
+    _finish_brief(fixture, project, events, started, listing, _aus_head(), None)
     if not keep:
         shutil.rmtree(stage, ignore_errors=True)
 
 
-def cmd_accept(fixture_id: str, project: Path, started: str, finding: str) -> None:
-    """Finish a brief phase the tripwire stopped, after a person read its transcript.
+def cmd_accept(fixture_id: str, reader: str, finding: str) -> None:
+    """Finish a brief phase the tripwire stopped, after its transcript was read.
 
-    It takes the session that already ran and never starts another: throwing away a brief
-    because a scan was unsure, and asking for a new one, would be choosing AUS's input
-    (ruling B11). The exact hits and the reader's finding go into meta.json, and a test
-    asserts that the committed transcript has those hits and no others."""
+    The reader may be a person or a model; `reader` says which, because the two are not
+    the same evidence. It takes the session that already ran and never starts another:
+    throwing away a brief because a scan was unsure, and asking for a new one, would be
+    choosing AUS's input (ruling B11). Everything comes from the state recorded when the
+    build stopped, and a transcript, kb/ or checkpoint.md changed since then is refused.
+    The exact hits and the finding go into meta.json, and a test asserts that the
+    committed transcript has those hits and no others."""
     fixture = FIXTURES_DIR / fixture_id
     _require_committed_answer_key(fixture)
+    if not _state(fixture_id).is_file():
+        raise SystemExit(f"no stopped brief build to accept: {_state(fixture_id)} does not exist")
+    state = json.loads(_state(fixture_id).read_text(encoding="utf-8"))
+    project = Path(state["project"])
+    if hashlib.sha256(_kept(fixture_id).read_bytes()).hexdigest() != state["transcript_sha256"]:
+        raise SystemExit(f"{_kept(fixture_id)} changed since the build stopped; nothing was copied")
+    now = _digests(project)
+    if changed := sorted(f for f in {*now, *state["wrote"]} if now.get(f) != state["wrote"].get(f)):
+        raise SystemExit(f"changed since the brief session wrote it: {changed}; nothing was copied. The kb "
+                         "ships exactly as the protocol wrote it")
     events = [json.loads(line) for line in _kept(fixture_id).read_text(encoding="utf-8").splitlines()]
     hits = paths_outside(events, ["<project>", "<plugin>"])
     if not hits:
         raise SystemExit("the tripwire has nothing to accept")
-    listing = [".git/", *sorted(_git(project, "ls-files").splitlines())]
-    _finish_brief(fixture, project, events, started, listing, {"hits": hits, "finding": finding})
+    _finish_brief(fixture, project, events, state["started"], state["listing"], state["aus_commit"],
+                  {"hits": hits, "read_by": reader, "finding": finding})
 
 
 def _finish_brief(fixture: Path, project: Path, events: list[dict], started: str,
-                  listing: list[str], audit: dict | None) -> None:
+                  listing: list[str], aus_commit: str, audit: dict | None) -> None:
     """Check the session for the answer key, then copy what it wrote, unedited."""
     run = run_from_events(events)
     conversation_bytes = (fixture / "conversation.md").read_bytes()
@@ -543,7 +588,7 @@ def _finish_brief(fixture: Path, project: Path, events: list[dict], started: str
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
     meta["graph"] = graph
     meta["status"] = "complete"
-    meta["aus_commit_at_brief"] = _aus_head()
+    meta["aus_commit_at_brief"] = aus_commit
     meta["brief_session"] = {
         **_session_record(run, _sha256(BRIEF_PROMPT), started),
         "conversation_sha256": hashlib.sha256(conversation_bytes).hexdigest(),
@@ -566,14 +611,13 @@ def main(argv=None) -> None:
     ap.add_argument("phase", choices=["work", "brief", "accept"])
     ap.add_argument("fixture_id")
     ap.add_argument("--keep", action="store_true", help="keep the temp workdir for inspection")
-    ap.add_argument("--project", type=Path, help="accept: the kept workdir of the brief session")
-    ap.add_argument("--started", help="accept: when the brief session started")
-    ap.add_argument("--finding", help="accept: what reading its transcript showed")
+    ap.add_argument("--reader", help="accept: who read the brief session's transcript")
+    ap.add_argument("--finding", help="accept: what reading it showed")
     args = ap.parse_args(argv)
     if args.phase == "accept":
-        if not (args.project and args.started and args.finding):
-            ap.error("accept needs --project, --started and --finding")
-        cmd_accept(args.fixture_id, args.project, args.started, args.finding)
+        if not (args.reader and args.finding):
+            ap.error("accept needs --reader and --finding")
+        cmd_accept(args.fixture_id, args.reader, args.finding)
     else:
         (cmd_work if args.phase == "work" else cmd_brief)(args.fixture_id, args.keep)
 

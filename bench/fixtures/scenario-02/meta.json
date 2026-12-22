@@ -23,7 +23,8 @@
       "f4c5a10 Initial commit: README, plan and package.json"
     ]
   },
-  "aus_commit_at_brief": "198d4ff8a6ec63b69a5ebb1b519073c3a2bc40cb",
+  "aus_commit_at_brief": "630781f6084a0b3cc78db5db07a4a7ae7827620c",
+  "aus_commit_at_brief_note": "Corrected after review. The brief session ran at this commit. The build first recorded 198d4ff, the commit at which the stopped build was finished with `accept`; that commit changed only the builder, the runner and their tests, not the plugin the session loaded.",
   "brief_session": {
     "started": "2026-12-22T19:36:00Z",
     "model": "claude-sonnet-5-5",
@@ -97,6 +98,7 @@
         "..",
         "~"
       ],
+      "read_by": "The Claude agent that built the fixture, not a person. A separate review agent later read the transcript and agreed. The author of AUS has not reviewed it.",
       "finding": "Every tool call of the session was read before accepting. The two '..' are one command that does 'cd kb', writes '../checkpoint.md' and does 'cd ..': it never leaves the project (false alarm). The '~' is 'ls ~/.claude/skills | grep -i graph', a check for whether the graphify skill is installed: outside the project, output 'graphify', nothing about the scenario. No call opened, listed or searched for the answer key or this repository, and the transcript names neither. This is the scenario's only brief session: none was discarded. 'started' is approximate, to within a few seconds."
     }
   }

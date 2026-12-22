@@ -117,9 +117,9 @@ def test_the_brief_writer_never_left_its_workdir(fixture_dir):
     assert any(e.get("type") == "assistant" for e in events)
     meta = json.loads((fixture_dir / "meta.json").read_text(encoding="utf-8"))
     audited = meta["brief_session"].get("outside_paths_audited")
-    # Hits a person has read and explained are pinned one by one; any other fails.
+    # Hits that were read and explained are pinned one by one; any other fails.
     assert paths_outside(events, ["<project>", "<plugin>"]) == (audited["hits"] if audited else [])
-    assert not audited or len(audited["finding"]) > 40
+    assert not audited or (len(audited["finding"]) > 40 and audited["read_by"])
 
 
 def test_the_first_fixture_needed_no_audit_exception(first_fixture):
@@ -455,6 +455,91 @@ def test_path_audit_catches_the_plausible_escapes(event):
 ])
 def test_path_audit_allows_ordinary_commands_in_the_project(command):
     assert paths_outside([_call("Bash", command=command)], _INSIDE) == []
+
+
+# ---------------------------------------------------------------- finishing a stopped brief
+
+@pytest.fixture
+def stopped(tmp_path, monkeypatch):
+    """A brief build the tripwire stopped: a fixture with its answer key, the session's
+    project with its kb, its transcript, and the state recorded at the stop."""
+    from bench import build_fixture as b
+    fx = _valid_fixture(tmp_path)
+    shutil.rmtree(fx / "kb")
+    (fx / "checkpoint.md").unlink()
+    project = tmp_path / "stage" / "project"
+    subprocess.run(["git", "clone", "-q", str(fx / "project.bundle"), str(project)], check=True, capture_output=True)
+    (project / "kb").mkdir()
+    (project / "kb" / "00-brief.md").write_text("# Brief\n", encoding="utf-8")
+    (project / "checkpoint.md").write_text("# Checkpoint\n", encoding="utf-8")
+    monkeypatch.setattr(b, "FIXTURES_DIR", tmp_path)
+    monkeypatch.setattr(b, "_require_committed_answer_key", lambda fixture: None)
+    monkeypatch.setattr(b, "_kept", lambda i: tmp_path / "kept.jsonl")
+    monkeypatch.setattr(b, "_state", lambda i: tmp_path / "state.json")
+    monkeypatch.setattr(b, "_aus_head", lambda: "commit-of-the-session")
+
+    def stop(command="cd kb && echo x > ../checkpoint.md"):
+        usage = {"input_tokens": 1, "cache_creation_input_tokens": 1, "cache_read_input_tokens": 1, "output_tokens": 1}
+        b._write_jsonl(b._kept("fx"), [
+            {"type": "system", "subtype": "init", "model": "m", "claude_code_version": "1"}, _call("Bash", command=command),
+            {"type": "result", "subtype": "success", "num_turns": 1, "usage": usage, "total_cost_usd": 0}])
+        with pytest.raises(SystemExit, match="not shown blind"):
+            b._stop_for_a_reader("fx", project, "2026-01-01T00:00:00Z", [".git/", "README.md"], [".."])
+        monkeypatch.setattr(b, "_aus_head", lambda: "a-later-commit")
+    return b, fx, project, stop
+
+
+def _refused(b, fx, match):
+    with pytest.raises(SystemExit, match=match):
+        b.cmd_accept("fx", "a reader", "a finding")
+    assert not (fx / "kb").exists() and not (fx / "checkpoint.md").exists()
+
+
+def test_accept_finishes_the_stopped_build_from_its_recorded_state(stopped):
+    b, fx, project, stop = stopped
+    stop()
+    b.cmd_accept("fx", "a reader", "a finding")
+    assert (fx / "kb" / "00-brief.md").read_bytes() == (project / "kb" / "00-brief.md").read_bytes()
+    meta = json.loads((fx / "meta.json").read_text(encoding="utf-8"))
+    assert meta["aus_commit_at_brief"] == "commit-of-the-session"
+    assert meta["brief_session"]["started"] == "2026-01-01T00:00:00Z"
+    assert meta["brief_session"]["workdir_listing"] == [".git/", "README.md"]
+    assert meta["brief_session"]["outside_paths_audited"] == {
+        "hits": [".."], "read_by": "a reader", "finding": "a finding"}
+
+
+@pytest.mark.parametrize("change", ["edit", "add", "remove", "checkpoint"])
+def test_accept_refuses_a_kb_changed_since_the_session(stopped, change):
+    b, fx, project, stop = stopped
+    stop()
+    if change == "remove":
+        (project / "kb" / "00-brief.md").unlink()
+    else:
+        name = {"edit": "kb/00-brief.md", "add": "kb/new.md", "checkpoint": "checkpoint.md"}[change]
+        (project / name).write_text("polished", encoding="utf-8")
+    _refused(b, fx, "changed since the brief session")
+
+
+def test_accept_refuses_an_edited_transcript(stopped):
+    b, fx, _, stop = stopped
+    stop()
+    with b._kept("fx").open("a", encoding="utf-8") as fh:
+        fh.write("\n")
+    _refused(b, fx, "changed since the build stopped")
+
+
+def test_accept_refuses_when_there_is_nothing_to_accept(stopped):
+    b, fx, _, stop = stopped
+    _refused(b, fx, "no stopped brief build")
+    stop(command="ls kb")
+    _refused(b, fx, "nothing to accept")
+
+
+@pytest.mark.parametrize("leak", ["expected.md", "bench\\fixtures"])
+def test_accept_never_waives_a_mention_of_the_answer_key(stopped, leak):
+    b, fx, _, stop = stopped
+    stop(command=f"cat ../{leak}")
+    _refused(b, fx, "not blind")
 
 
 # ---------------------------------------------------------------- in-progress fixtures
