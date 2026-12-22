@@ -1,0 +1,94 @@
+# The AUS benchmark
+
+Does a session resumed from AUS's `kb/` take the correct next step, and does it get
+there with fewer tokens than a session that has only the project?
+
+**Correctness gates tokens.** A run that spends less and does the wrong thing is a
+failure, and its token count is left out of the figures instead of improving them.
+
+**First result (2026-12-22, `claude-sonnet-5-5`): the criterion was not met.** All three
+arms were scored correct in every run, and AUS used more input tokens than the Baseline,
+not fewer. A check by hand also found that the grader was too lenient with the Baseline on
+one scenario. Both are in
+[`results/2026-12-22-first-run.md`](results/2026-12-22-first-run.md).
+
+Design: [`docs/specs/2026-12-10-benchmark-design.md`](../docs/specs/2026-12-10-benchmark-design.md).
+What was fixed before any run: [`preregistration.md`](preregistration.md).
+
+## What it does
+
+Each scenario in `fixtures/` is real work stopped half way: the project with its git
+history, the conversation, the `kb/` that the shipped `aus:knowledge-base` protocol
+wrote, and `expected.md`, the next step, committed before the `kb/` existed. Three arms
+resume it as real headless Claude Code sessions, with the same prompt, model, tools and
+turn cap:
+
+| arm | gets |
+|---|---|
+| Oracle | the project and the whole original conversation |
+| AUS | the project, `kb/`, `checkpoint.md` and the AUS plugin |
+| Baseline | the project with its git history and ordinary tools |
+
+A run is correct when it wrote at least the pre-registered fraction of the files that
+`expected.md` lists. Hitting the turn cap first is `incomplete`, not `incorrect`.
+
+`scenario-02` is a **negative control**: its next step is one file away for anyone, so a
+brief should not help. If AUS is correct there in two or more runs (of three) more than
+the Baseline, the report refuses to publish.
+
+## What it does not show
+
+- **The nudge was never exercised.** Neither fixture has a knowledge graph (building one
+  needs an API key the harness does not have), so the AUS arm tests the `SessionStart`
+  brief injection and the `kb/` files. The `PreToolUse` hook
+  runs but stays silent without a graph.
+- **`py-textstats` is an easy resumption.** The work session was told where to stop, and
+  the project's README names the next feature first, so the Baseline can guess the step.
+  Differences there were expected mainly in tokens, and that was written down before any
+  run.
+- **Two small scenarios, three runs per arm.** One Python and one JavaScript project, each
+  a few files long, both written for this benchmark by the author of AUS. That supports no
+  claim about large projects or long conversations, and no claim of statistical
+  significance.
+- **The cost of writing the `kb/` is not in the AUS column.** It is a one-off cost paid by
+  the session that stops; each fixture's `meta.json` records it.
+- **The grader is a proxy.** It looks at which files were written, not at what is in them,
+  and the first run showed that this can pass a wrong design. It reads them from the transcript's tool calls, and each report lists every run
+  where that differs from what changed in the working tree.
+- **The arms are not sandboxed.** The answer key is not in their directory, their history
+  or their environment, but they have a shell on the machine that holds this repository. A
+  transcript that names the answer key blocks publication.
+- **No arm sees a `CLAUDE.md`**, and user settings, plugins and MCP servers are off.
+
+## Tokens and characters
+
+Tokens are the API's own counts. "Input tokens" is everything the model processed, summed
+over its calls: uncached, cache write and cache read. Cached input is billed at a lower
+rate, so input tokens are not proportional to cost, and the cost of each run is listed
+separately. Nothing in a result is estimated from characters. The size figures in the
+repository's top-level README are characters and are a different measurement.
+
+## Running it again
+
+You need the `claude` CLI on `PATH`, logged in; Python 3.10+; git; and Node.js 20+ for
+`scenario-02`.
+
+```bash
+python -m bench report     # recompute the published report from the transcripts: free
+python -m bench run        # run every pre-registered run that has no record: costs money
+```
+
+`run` saves each run before it starts the next. If it is interrupted, run it again: it
+goes on where it stopped and never repeats a recorded run. `results/attempts.jsonl` logs
+every launch, including failed ones. To measure from scratch, work in a copy of the
+repository with `bench/results/` removed. The first matrix, 18 runs, cost $1.40 at list price and
+took about 11 minutes; building `scenario-02` cost another $0.25.
+
+The harness relies on parts of the CLI that `claude --help` does not document:
+`--max-turns`, and the environment variables `CLAUDE_CODE_DISABLE_CLAUDE_MDS` and
+`CLAUDE_CODE_DISABLE_AUTO_MEMORY`. If a later version changes them the harness may stop
+working or stop isolating the arms; the result names the version it ran on. The live
+checks are `AUS_LIVE_BENCH=1 python -m pytest tests/test_bench_runner.py -m live`.
+
+A new scenario is built with `bench/build_fixture.py`, whose docstring gives the order
+that keeps the brief writer from seeing the answer.

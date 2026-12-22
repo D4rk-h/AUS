@@ -62,6 +62,8 @@ PREREG = REPO_ROOT / "bench" / "preregistration.md"
 # Where every result file lives, transcripts included. Each must be first committed
 # after the pre-registration's last commit.
 RESULTS = REPO_ROOT / "bench" / "results"
+RESULT_FILE = RESULTS / "2026-12-22-first-run.md"
+BENCH_README = REPO_ROOT / "bench" / "README.md"
 
 # Identity for the throwaway git repositories tests build. Signing is off only there:
 # those repositories are deleted with tmp_path and never reach this one.

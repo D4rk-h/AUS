@@ -207,10 +207,11 @@ def test_an_unfinished_matrix_cannot_be_loaded(harness):
 
 
 def test_stored_transcripts_hold_no_machine_path(harness):
+    harness.text = f"ImportError: {str(Path.home() / 'x')!r}"   # repr doubles the backslashes
     run_matrix(PRE, harness.results)
     home = Path.home().as_posix().lower()
     for p in (harness.results / "transcripts").iterdir():
-        text = p.read_text(encoding="utf-8").replace("\\\\", "/").lower()
+        text = p.read_text(encoding="utf-8").replace("\\\\", "/").replace("//", "/").lower()
         assert home not in text and "<project>" in text
 
 

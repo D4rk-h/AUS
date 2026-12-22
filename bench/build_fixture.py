@@ -232,6 +232,8 @@ def _path_variants(p: Path) -> list[str]:
     tmp = Path(tempfile.gettempdir()).resolve()
     if p.resolve() != tmp and p.resolve().is_relative_to(tmp):
         out.add("/tmp/" + p.resolve().relative_to(tmp).as_posix())   # git bash's name for it
+    # and a path printed with repr() doubles its backslashes
+    out |= {v.replace("\\", "\\\\") for v in out}
     return sorted(out, key=len, reverse=True)
 
 
