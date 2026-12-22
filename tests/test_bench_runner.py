@@ -265,7 +265,8 @@ def test_isolation_removes_foreign_context_when_there_is_some(tmp_path):
     # Only meaningful on a machine with user plugins; there it must shrink a lot.
     if ambient.input_tokens - isolated.input_tokens < 1000:
         pytest.skip("this machine has no ambient configuration to isolate from")
-    assert isolated.input_tokens < ambient.input_tokens
+    # 11.6k isolated against 60-90k ambient when measured (ledger, Task 1).
+    assert isolated.input_tokens < ambient.input_tokens / 2
 
 
 @live

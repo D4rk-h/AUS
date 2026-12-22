@@ -22,12 +22,13 @@ import posixpath
 import re
 from dataclasses import dataclass
 
+from bench.arms import KB_PATHS
 from bench.fixtures import Expected
 from bench.prereg import load_prereg
 from bench.runner import ArmRun
 from bench.shell_writes import join, shell_writes
 
-_BOOKKEEPING = ("kb", "graphify-out", ".kb-archive", "checkpoint.md", ".git")
+_BOOKKEEPING = (*KB_PATHS, ".git")
 _EDIT_TOOLS = ("Edit", "Write", "NotebookEdit")
 
 

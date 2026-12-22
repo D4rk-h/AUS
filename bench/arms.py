@@ -42,6 +42,9 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # The only parts of the repository the plugin needs at run time.
 PLUGIN_PARTS = (".claude-plugin", "hooks", "skills")
 
+# The knowledge base's own paths, which are never project work.
+KB_PATHS = ("kb", "graphify-out", ".kb-archive", "checkpoint.md")
+
 # Proxy, not a measurement: a token is taken to be about four characters of English
 # or code. Used only as a lower bound for what the SessionStart hook injects; the
 # real figure is in the run's usage. Characters and tokens are never interchanged
@@ -63,11 +66,12 @@ def _check_dest(dest: Path) -> Path:
     return real
 
 
-def _run_git(args: list[str], cwd: Path | None = None) -> None:
+def _run_git(args: list[str], cwd: Path | None = None) -> str:
     proc = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True,
                           encoding="utf-8", errors="replace", shell=False)
     if proc.returncode != 0:
         raise RuntimeError(f"git {' '.join(args[:3])} failed: {proc.stderr.strip()}")
+    return proc.stdout
 
 
 def _clone_project(fixture: Fixture, dest: Path) -> None:
@@ -150,22 +154,42 @@ def _rmtree(path: Path) -> None:
     shutil.rmtree(path, onerror=writable)
 
 
+def _tree_changed(workdir: Path, start: str) -> list[str]:
+    """Project files that differ from the staged commit, committed or not. Ignored files
+    and the knowledge base are left out. An unreadable tree is said, not raised: by now
+    the session has been paid for."""
+    try:
+        out = []
+        for args in (["diff", "--name-only", "-z", start], ["ls-files", "--others", "--exclude-standard", "-z"]):
+            out += _run_git(args, cwd=workdir).split("\0")
+        return sorted({f for f in out if f and f.split("/")[0] not in KB_PATHS})
+    except (RuntimeError, OSError) as e:
+        return [f"unreadable: {e}"]
+
+
+def run_one(name: str, fixture: Fixture, prereg: Prereg, on_finish=None) -> ArmRun:
+    """One arm, once, in its own fresh directory, with the turn cap and model read from
+    the pre-registration. The directory is deleted the moment the run returns: while
+    another arm runs, no finished (or solved) tree is reachable as a sibling.
+
+    `on_finish(run, workdir, plugin, tree_changed)` is called before the deletion, so a
+    run is saved even if cleaning up after it fails."""
+    arm = ARMS[name]
+    root = Path(tempfile.mkdtemp(prefix="bench-"))
+    try:
+        workdir = arm.stage(fixture, root)
+        plugin = arm.stage_plugin(root) if arm.plugin_source else None
+        start = _run_git(["rev-parse", "HEAD"], cwd=workdir).strip()
+        run = run_arm(workdir, arm.prompt(fixture, prereg),
+                      turns=prereg.turns, plugin_root=plugin, model=prereg.model)
+        if on_finish:
+            on_finish(run, workdir, plugin, _tree_changed(workdir, start))
+        return run
+    finally:
+        _rmtree(root)
+
+
 def run_all(fixture: Fixture, *, prereg: Prereg | None = None) -> dict[str, ArmRun]:
-    """One repetition of the three arms, each in its own fresh workdir, with the turn
-    cap and model read from the pre-registration. Interleaving across repetitions is
-    the runner's job."""
+    """One repetition of the three arms. The matrix (bench/matrix.py) calls run_one."""
     prereg = prereg or load_prereg()
-    runs: dict[str, ArmRun] = {}
-    for name in prereg.arms:
-        arm = ARMS[name]
-        # One directory per arm, deleted the moment its run returns: while another arm
-        # runs, no finished (or solved) tree is reachable as a sibling or ancestor-sibling.
-        root = Path(tempfile.mkdtemp(prefix="bench-"))
-        try:
-            workdir = arm.stage(fixture, root)
-            plugin = arm.stage_plugin(root) if arm.plugin_source else None
-            runs[name] = run_arm(workdir, arm.prompt(fixture, prereg),
-                                 turns=prereg.turns, plugin_root=plugin, model=prereg.model)
-        finally:
-            _rmtree(root)
-    return runs
+    return {name: run_one(name, fixture, prereg) for name in prereg.arms}

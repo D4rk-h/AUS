@@ -17,7 +17,7 @@ from bench.arms import ARMS, injected_brief_tokens, run_all
 from bench.fixtures import load_fixture
 from bench.prereg import load_prereg
 from bench.runner import ArmRun
-from tests.conftest import REPO_ROOT
+from tests.conftest import FIXTURES_DIR, REPO_ROOT
 
 live = pytest.mark.live
 NAMES = ("oracle", "aus", "baseline")
@@ -26,6 +26,26 @@ NAMES = ("oracle", "aus", "baseline")
 @pytest.fixture
 def fx(first_fixture):
     return load_fixture(first_fixture)
+
+
+@pytest.fixture(params=["py-textstats", "scenario-02"])
+def any_fx(request):
+    return load_fixture(FIXTURES_DIR / request.param)
+
+
+def test_no_scenario_hands_an_arm_its_answer_key(any_fx, tmp_path):
+    """The three leak routes of B12, for every scenario the matrix runs."""
+    needles = [(any_fx.root / "expected.md").read_bytes(), b"expected.md", b"project.bundle", b"bench/fixtures"]
+    for name in NAMES:
+        w = ARMS[name].stage(any_fx, tmp_path / name)
+        assert _git(w, "remote").strip() == ""
+        objects = subprocess.run(["git", "cat-file", "--batch-all-objects", "--batch"], cwd=w,
+                                 capture_output=True, check=True).stdout
+        blobs = [p.read_bytes() for p in w.rglob("*") if p.is_file()] + [objects]
+        assert len(blobs) > 5 and len(objects) > 1000
+        for n in needles:
+            assert not any(n in b for b in blobs), (name, n[:40])
+        assert (w / "kb").exists() is (name == "aus")
 
 
 @pytest.fixture
@@ -209,7 +229,9 @@ def test_a_graph_at_the_fixture_root_reaches_the_aus_arm_only(fx, tmp_path):
     import json
     import shutil
     copy = tmp_path / "py-textstats"
-    shutil.copytree(fx.root, copy)
+    shutil.copytree(fx.root, copy, ignore=shutil.ignore_patterns("expected.md", "build"))
+    # A stand-in key: tmp_path is under the system temp dir, where a live arm could find it.
+    (copy / "expected.md").write_text("## Files\n- `x`\n", encoding="utf-8")
     (copy / "graphify-out").mkdir()
     (copy / "graphify-out" / "graph.json").write_text('{"nodes": []}', encoding="utf-8")
     meta = json.loads((copy / "meta.json").read_text(encoding="utf-8"))
@@ -299,6 +321,19 @@ def test_run_all_never_hands_an_arm_a_path_in_the_repository(fx, monkeypatch):
         assert not w.resolve().is_relative_to(repo), name
     plugin = calls["aus"][1]["plugin_root"].resolve()
     assert not plugin.is_relative_to(repo), "the plugin dir must be a clean copy, not the repository"
+
+
+def test_tree_changed_sees_committed_uncommitted_and_new_files_but_not_the_kb(fx, tmp_path):
+    w = ARMS["aus"].stage(fx, tmp_path)
+    start = _git(w, "rev-parse", "HEAD").strip()
+    assert arms._tree_changed(w, start) == [], "the staged kb/ counts as the arm's work"
+    (w / "README.md").write_text("changed", encoding="utf-8")
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t.invalid", "-c", "commit.gpgsign=false",
+                    "commit", "-qam", "x"], cwd=w, check=True)
+    (w / "textstats" / "counts.py").write_text("changed", encoding="utf-8")
+    (w / "new file.py").write_text("", encoding="utf-8")
+    assert arms._tree_changed(w, start) == ["README.md", "new file.py", "textstats/counts.py"]
+    assert arms._tree_changed(tmp_path / "gone", start)[0].startswith("unreadable")
 
 
 def test_run_all_removes_its_workdirs(fx, monkeypatch):
