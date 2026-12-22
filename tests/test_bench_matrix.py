@@ -65,6 +65,7 @@ def harness(monkeypatch, tmp_path):
     monkeypatch.setattr(arms, "PLUGIN_PARTS", (".claude-plugin",))
     monkeypatch.setattr(matrix, "load_fixture", functools.cache(load_fixture))
     monkeypatch.setattr(matrix, "inputs_digest", lambda prereg: "digest")
+    monkeypatch.setattr(matrix, "inputs_digest_at", lambda commit, prereg: {"deadbeef": "digest"}[commit])
     return harness
 
 
@@ -207,6 +208,13 @@ def test_results_are_regraded_from_the_stored_transcript(harness):
     assert r.verdict.files_touched == ["new.txt"] == r.tree_changed
     assert (r.first_action_tokens, r.input_tokens, r.output_tokens, r.cost_usd) == (17, 17, 7, 0.25)
     assert (harness.results / r.transcript).is_file()
+
+
+def test_records_that_do_not_match_their_commit_raise(harness, monkeypatch):
+    run_matrix(PRE, harness.results)
+    monkeypatch.setattr(matrix, "inputs_digest_at", lambda commit, prereg: "another plugin")
+    with pytest.raises(ValueError, match="deadbeef"):
+        load_results(harness.results, PRE)
 
 
 def test_an_edited_transcript_raises(harness):

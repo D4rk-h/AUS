@@ -14,17 +14,19 @@ continue: that would be two matrices in one table.
 
 Loading. Nothing graded is stored. `load_results` re-reads each transcript with the code
 that read the live session, and grades it again, so the published numbers can be
-recomputed from the repository. The one thing a transcript cannot show, which files the
+recomputed from the repository. The inputs are checked against the commit the matrix ran
+at, not against today's plugin, which may have changed since. The one thing a transcript cannot show, which files the
 session's tree really changed, comes from the record.
 """
 
 import hashlib
 import json
 import os
+import subprocess
 import sys
 import tempfile
 from contextlib import contextmanager
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import NamedTuple
 
 from bench.arms import PLUGIN_PARTS, REPO_ROOT, run_one
@@ -73,13 +75,39 @@ def _input_paths(prereg: Prereg) -> list[Path]:
 
 
 def inputs_digest(prereg: Prereg) -> str:
-    """Everything that decides what an arm is given."""
+    """Everything that decides what an arm is given, as it is in the working tree."""
+    return _digest([[(p.relative_to(REPO_ROOT).as_posix(), p.read_bytes())
+                     for p in (root.rglob("*") if root.is_dir() else [root])
+                     if p.is_file() and "__pycache__" not in p.parts] for root in _input_paths(prereg)])
+
+
+def _digest(roots: list[list[tuple[str, bytes]]]) -> str:
     h = hashlib.sha256()
-    for root in _input_paths(prereg):
-        for p in sorted(root.rglob("*")) if root.is_dir() else [root]:
-            if p.is_file() and "__pycache__" not in p.parts:
-                h.update(f"{p.relative_to(REPO_ROOT).as_posix()}\0{_sha256(p)}\n".encode())
+    for files in roots:
+        # One order on every system: the first matrix was recorded on Windows.
+        for name, data in sorted(files, key=lambda f: PureWindowsPath(f[0])):
+            h.update(f"{name}\0{hashlib.sha256(data).hexdigest()}\n".encode())
     return h.hexdigest()
+
+
+def inputs_digest_at(commit: str, prereg: Prereg) -> str:
+    """The same digest, of the files as committed at `commit`.
+
+    The plugin goes on changing after a matrix is recorded, so its inputs cannot be
+    checked against the working tree. They are checked against the commit the matrix ran
+    at, which therefore has to stay in the history."""
+    def git(*args: str) -> bytes:
+        out = subprocess.run(["git", *args], cwd=REPO_ROOT, capture_output=True)
+        if out.returncode != 0:
+            raise ValueError(f"cannot read the benchmark's inputs at commit {commit}: "
+                             f"{out.stderr.decode(errors='replace').strip()}")
+        return out.stdout
+    roots = []
+    for path in _input_paths(prereg):
+        rows = git("ls-tree", "-r", "-z", commit, "--", path.relative_to(REPO_ROOT).as_posix())
+        entries = [row.split("\t", 1) for row in rows.decode("utf-8").split("\0") if row]
+        roots.append([(name, git("cat-file", "blob", meta.split()[2])) for meta, name in entries])
+    return _digest(roots)
 
 
 def _require_committed_inputs(prereg: Prereg) -> str:
@@ -192,6 +220,10 @@ def load_results(results: Path, prereg: Prereg) -> dict[str, list[RunResult]]:
     records = _recorded(results, slots)
     if len(records) != len(slots):
         raise ValueError(f"the matrix in {results} is not finished: {len(records)} of {len(slots)} runs")
+    for commit, digest in sorted({(r["harness_commit"], r["inputs_sha256"]) for r in records}):
+        if inputs_digest_at(commit, prereg) != digest:
+            raise ValueError(f"the inputs recorded for this matrix are not those of commit {commit}, "
+                             "at which it says it ran")
     out: dict[str, list[RunResult]] = {s: [] for s in prereg.scenarios}
     expected = {s: load_fixture(FIXTURES_DIR / s).expected for s in prereg.scenarios}
     for slot, record in zip(slots, records):
