@@ -205,6 +205,43 @@ def _check_workdir(workdir: Path, allow_outside_temp: bool) -> None:
         )
 
 
+def _bash() -> str:
+    """The bash a session's Bash tool is expected to use: git's own on Windows, where a
+    plain `bash` can be WSL's."""
+    if chosen := os.environ.get("CLAUDE_CODE_GIT_BASH_PATH"):
+        return chosen
+    if os.name == "nt" and (git := shutil.which("git")):
+        for parent in Path(git).resolve().parents:
+            if (parent / "bin" / "bash.exe").is_file():
+                return str(parent / "bin" / "bash.exe")
+    found = shutil.which("bash")
+    if found is None:
+        raise FileNotFoundError("no bash on PATH: the arms' Bash tool could not run")
+    return found
+
+
+# Each backslash run as a session would type it inside a quoted heredoc.
+_BACKSLASH_PROBE = r"one \n two \\n end"
+
+
+def check_shell() -> None:
+    r"""Raise unless a quoted heredoc given to `bash -c` keeps its backslashes.
+
+    On the machine of the first matrix it did not: `\\` arrived as `\`, so an inline
+    Python script that wrote `\\n` into a test file wrote a real line break. Sessions then
+    spent most of their extra tokens repairing it, which measures the machine and not the
+    arms. This runs bash the way a command line does; that the CLI launches its Bash tool
+    in the same way is an inference, not something the CLI documents."""
+    bash = _bash()
+    out = subprocess.run([bash, "-c", f"cat <<'EOF'\n{_BACKSLASH_PROBE}\nEOF"],
+                         capture_output=True, text=True, encoding="utf-8", shell=False)
+    got = out.stdout.rstrip("\r\n")
+    if out.returncode != 0 or got != _BACKSLASH_PROBE:
+        raise RuntimeError(f"{bash} does not keep backslashes in a heredoc: sent {_BACKSLASH_PROBE!r}, got "
+                           f"{got!r} {out.stderr[:200]}. Runs here would be spent repairing escapes; use "
+                           "another shell (CLAUDE_CODE_GIT_BASH_PATH) or another machine")
+
+
 def run_from_events(events: list[dict], *, stderr: str = "", context: str = "stored transcript") -> ArmRun:
     """The outcome of a session from its events alone, so that a stored transcript is
     read by exactly the code that read the live one."""

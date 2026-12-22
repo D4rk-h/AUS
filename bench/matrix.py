@@ -28,12 +28,12 @@ from pathlib import Path
 from typing import NamedTuple
 
 from bench.arms import PLUGIN_PARTS, REPO_ROOT, run_one
-from bench.build_fixture import _now, _scrubber, _write_jsonl
+from bench.build_fixture import _now, _scrubber, _write_jsonl, for_storage
 from bench.fixtures import _git, check_build_order, load_fixture
 from bench.grader import grade, tokens_to_first_action
 from bench.prereg import PREREG_PATH, RESULTS_DIR, Prereg
 from bench.report import RunResult
-from bench.runner import run_from_events
+from bench.runner import check_shell, run_from_events
 
 FIXTURES_DIR = REPO_ROOT / "bench" / "fixtures"
 _LEAKS = ("expected.md", "bench/fixtures")
@@ -139,7 +139,7 @@ def _log(results: Path, event: str, slot: Slot, **extra) -> None:
 def _save(results: Path, slot: Slot, started: str, commit: str, digest: str,
           run, workdir: Path, plugin: Path | None, tree_changed: list[str]) -> None:
     transcript, record = _paths(results, slot)
-    _write_jsonl(transcript.with_suffix(".tmp"), _scrubber(workdir, plugin)(run.transcript))
+    _write_jsonl(transcript.with_suffix(".tmp"), for_storage(_scrubber(workdir, plugin)(run.transcript)))
     record.parent.mkdir(parents=True, exist_ok=True)
     record.with_suffix(".tmp").write_text(json.dumps({
         **slot._asdict(), "started": started, "finished": _now(),
@@ -162,6 +162,8 @@ def run_matrix(prereg: Prereg, results: Path = RESULTS_DIR) -> None:
             raise ValueError("the benchmark's inputs changed since the first recorded run: finishing "
                              "this matrix would mix two different benchmarks")
         print(f"{len(done)} of {len(slots)} runs already recorded", file=sys.stderr)
+        if len(done) < len(slots):
+            check_shell()    # before anything is paid for
         fixtures = {s: load_fixture(FIXTURES_DIR / s) for s in prereg.scenarios}
         for slot in slots[len(done):]:
             started = _now()

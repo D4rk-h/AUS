@@ -25,7 +25,9 @@ def _events(workdir, text="hello", write=True):
     call = {"type": "tool_use", "id": "t1", "name": "Write",
             "input": {"file_path": str(workdir / "new.txt"), "content": text}}
     return [
-        {"type": "system", "subtype": "init", "cwd": str(workdir), "model": PRE.model, "claude_code_version": "9.9.9"},
+        {"type": "system", "subtype": "init", "cwd": str(workdir), "model": PRE.model, "claude_code_version": "9.9.9",
+         "messaging_socket_path": "/run/x.sock"},
+        {"type": "rate_limit_event", "rate_limit_info": {"status": "allowed"}},
         {"type": "assistant", "message": {"id": "m1", "usage": usage, "content": [call]}},
         {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "content": "ok"}]}},
         {"type": "result", "subtype": "success", "is_error": False, "num_turns": 1, "result": text,
@@ -53,6 +55,7 @@ def harness(monkeypatch, tmp_path):
         text = "run"
     harness.calls = calls
     monkeypatch.setattr(arms, "run_arm", fake_run_arm)
+    monkeypatch.setattr(matrix, "check_shell", lambda: None)
     monkeypatch.setattr(matrix, "_require_committed_inputs", lambda prereg: "deadbeef")
     # Staging and git are tested in test_bench_arms.py; here they would cost several
     # processes for each of hundreds of fake runs.
@@ -155,6 +158,22 @@ def test_changed_inputs_cannot_be_mixed_into_one_matrix(harness, monkeypatch):
     with pytest.raises(ValueError, match="inputs"):
         run_matrix(PRE, harness.results)
     assert len(harness.calls) == 2
+
+
+def test_a_bad_shell_stops_the_matrix_before_anything_is_paid_for(harness, monkeypatch):
+    def bad():
+        raise RuntimeError("backslashes")
+    monkeypatch.setattr(matrix, "check_shell", bad)
+    with pytest.raises(RuntimeError, match="backslashes"):
+        run_matrix(PRE, harness.results)
+    assert harness.calls == [] and not harness.results.exists()
+
+
+def test_stored_transcripts_leave_out_account_and_socket_details(harness):
+    run_matrix(PRE, harness.results)
+    for p in (harness.results / "transcripts").iterdir():
+        text = p.read_text(encoding="utf-8")
+        assert "rate_limit" not in text and "messaging_socket_path" not in text and '"init"' in text
 
 
 def test_two_matrices_cannot_run_at_once(harness):

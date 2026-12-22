@@ -394,8 +394,10 @@ def test_the_real_child_env_points_nowhere_into_the_repository():
         assert repo not in v.replace("\\", "/").lower(), k
 
 
-def test_run_arm_refuses_a_plugin_root_outside_temp_or_holding_bench(tmp_path):
+def test_run_arm_refuses_a_plugin_root_outside_temp_or_holding_bench(tmp_path, monkeypatch):
     from bench.runner import run_arm
+    # The repository itself may be cloned under the real temp dir, so move that.
+    monkeypatch.setattr(tempfile, "gettempdir", lambda: str(tmp_path))
     with pytest.raises(ValueError, match="not under"):
         run_arm(tmp_path, "hi", turns=1, plugin_root=REPO_ROOT)
     plugin = tmp_path / "p"

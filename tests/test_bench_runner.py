@@ -149,12 +149,41 @@ def test_nonexistent_workdir_raises(tmp_path):
         run_arm(tmp_path / "no-such-dir", "hi", turns=1, plugin_root=None)
 
 
-def test_workdir_outside_temp_is_refused(monkeypatch, aus_plugin_root):
+def test_workdir_outside_temp_is_refused(monkeypatch, aus_plugin_root, tmp_path):
+    # The repository itself may be cloned under the real temp dir, so move that.
+    monkeypatch.setattr(runner.tempfile, "gettempdir", lambda: str(tmp_path))
     _fake_cli(monkeypatch, [_init_event(), _result_event()])
     with pytest.raises(ValueError, match="not under"):
         run_arm(aus_plugin_root, "hi", turns=1, plugin_root=None)
     # the explicit override works
     run_arm(aus_plugin_root, "hi", turns=1, plugin_root=None, allow_outside_temp=True)
+
+
+# ---------------------------------------------------------------- pure: the shell preflight
+
+def _fake_bash(monkeypatch, mangle):
+    monkeypatch.setattr(runner, "_bash", lambda: "bash")
+
+    def fake_run(cmd, **kw):
+        assert cmd[:2] == ["bash", "-c"]
+        body = cmd[2].split("\n")[1]
+        return subprocess.CompletedProcess(cmd, 0, mangle(body) + "\n", "")
+    monkeypatch.setattr(runner.subprocess, "run", fake_run)
+
+
+def test_preflight_passes_when_backslashes_survive(monkeypatch):
+    _fake_bash(monkeypatch, lambda s: s)
+    runner.check_shell()
+
+
+@pytest.mark.parametrize("mangle", [
+    lambda s: s.replace("\\\\", "\\"),          # each pair becomes one: the machine of the first matrix
+    lambda s: s.replace("\\\\n", "\n"),         # a real line break
+    lambda s: ""])
+def test_preflight_fails_loudly_when_they_do_not(monkeypatch, mangle):
+    _fake_bash(monkeypatch, mangle)
+    with pytest.raises(RuntimeError, match="backslashes"):
+        runner.check_shell()
 
 
 # ---------------------------------------------------------------- pure: pinned configuration
