@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# PreToolUse: stop and ask before a destructive or leaking action.
+# With arguments (on, off, status) it is the guard's own switch instead.
+case "$0" in
+  */*|*\\*) DIR="${0%[/\\]*}" ;;
+  *) DIR="." ;;
+esac
+. "${DIR}/resolve-python"
+py="$(aus_resolve_python)" || exit 0
+# -I: no cwd / user site on sys.path, so nothing in the project can shadow stdlib.
+exec "$py" -I "${DIR}/aus_hooks/guard.py" "$@"

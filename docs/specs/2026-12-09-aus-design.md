@@ -375,3 +375,13 @@ as the author's to overturn:
    unknown repository protects forgotten repositories without surprising
    anyone, and costs one prompt per repository for the lifetime of that
    repository.
+
+   **As built (2026-12-22).** A hook is never told what the user answered, so it
+   cannot ask "arm here?" and record the reply. The first catch in a repository
+   asks about that action, announces in the same prompt that the guard is now
+   armed there, and names `aus:guard`, which holds the switch. From then on every
+   catch asks; what happens once per repository is the announcement, not the
+   protection. Reading the first answer as "do not ask again" would have removed
+   the gate on the first approval. The state is one file per repository under
+   `~/.claude/aus/guard/`, outside the repository so that it cannot disarm itself,
+   and `guard off [family]` run from a session raises the same prompt.

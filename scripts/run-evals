@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Print AUS's measurements. Usage: run-evals [project-directory]
+project="$(cd "${1:-.}" && pwd -P)" || exit 1
+case "${OSTYPE:-}" in msys*|cygwin*) project="$(cygpath -m "$project")" ;; esac
+cd "$(dirname "$0")/.." || exit 1
+. hooks/resolve-python
+PY="$(aus_resolve_python)" || { echo "run-evals: no python interpreter on PATH" >&2; exit 1; }
+exec "$PY" -m eval.run "$project"
