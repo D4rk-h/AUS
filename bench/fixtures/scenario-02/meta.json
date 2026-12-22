@@ -1,0 +1,26 @@
+{
+  "id": "scenario-02",
+  "kind": "negative",
+  "language": "javascript",
+  "graph": false,
+  "status": "building",
+  "built_by": "bench/build_fixture.py",
+  "aus_commit_at_work": "901208a7017f90a5407cad2248b5ebe336ed27dd",
+  "work_session": {
+    "started": "2026-12-22T19:34:09Z",
+    "model": "claude-sonnet-5-5",
+    "claude_version": "2.1.302",
+    "turns_used": 7,
+    "exit_status": "complete",
+    "input_tokens": 75447,
+    "output_tokens": 3462,
+    "total_cost_usd": 0.0995994,
+    "prompt_sha256": "085a33d2927063c6e08e6f86092dca36fd3b6d7c36d6a6b670224bc9c5df0e3e",
+    "commits": [
+      "9bb3e91 Add command line",
+      "d4d37f6 Add fromRoman with tests",
+      "cd0ac86 Add toRoman with tests",
+      "f4c5a10 Initial commit: README, plan and package.json"
+    ]
+  }
+}
