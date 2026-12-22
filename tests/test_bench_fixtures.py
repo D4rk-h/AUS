@@ -115,24 +115,39 @@ def test_the_brief_writer_never_left_its_workdir(fixture_dir):
     events = [json.loads(l) for l in
               (fixture_dir / "build" / "brief-session.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
     assert any(e.get("type") == "assistant" for e in events)
-    assert paths_outside(events, ["<project>", "<plugin>"]) == []
+    meta = json.loads((fixture_dir / "meta.json").read_text(encoding="utf-8"))
+    audited = meta["brief_session"].get("outside_paths_audited")
+    # Hits a person has read and explained are pinned one by one; any other fails.
+    assert paths_outside(events, ["<project>", "<plugin>"]) == (audited["hits"] if audited else [])
+    assert not audited or len(audited["finding"]) > 40
 
 
-def test_conversation_hash_is_over_the_files_bytes(first_fixture):
+def test_the_first_fixture_needed_no_audit_exception(first_fixture):
     meta = json.loads((first_fixture / "meta.json").read_text(encoding="utf-8"))
-    raw = (first_fixture / "conversation.md").read_bytes()
+    assert "outside_paths_audited" not in meta["brief_session"]
+
+
+@pytest.mark.parametrize("fixture_dir", ALL_FIXTURES, ids=lambda p: p.name)
+def test_conversation_hash_is_over_the_files_bytes(fixture_dir):
+    if is_building(fixture_dir):
+        pytest.skip(f"{fixture_dir.name} is between its work and brief phases")
+    meta = json.loads((fixture_dir / "meta.json").read_text(encoding="utf-8"))
+    raw = (fixture_dir / "conversation.md").read_bytes()
     assert meta["brief_session"]["conversation_sha256"] == hashlib.sha256(raw).hexdigest()
 
 
-def test_the_brief_writer_never_touched_the_answer_key(first_fixture):
+@pytest.mark.parametrize("fixture_dir", ALL_FIXTURES, ids=lambda p: p.name)
+def test_the_brief_writer_never_touched_the_answer_key(fixture_dir):
     """The kb was written by a session whose workdir had no expected.md. Its full
     transcript is kept; if it so much as names the answer key, the build was not
     blind."""
-    transcript = (first_fixture / "build" / "brief-session.jsonl").read_text(encoding="utf-8")
+    if is_building(fixture_dir):
+        pytest.skip(f"{fixture_dir.name} is between its work and brief phases")
+    transcript = (fixture_dir / "build" / "brief-session.jsonl").read_text(encoding="utf-8")
     assert transcript.strip(), "the brief session's transcript is missing"
     assert "expected.md" not in transcript
     assert "bench/fixtures" not in transcript.replace("\\\\", "/").replace("\\", "/")
-    listing = json.loads((first_fixture / "meta.json").read_text(encoding="utf-8"))["brief_session"]["workdir_listing"]
+    listing = json.loads((fixture_dir / "meta.json").read_text(encoding="utf-8"))["brief_session"]["workdir_listing"]
     assert listing, "the brief session's workdir listing was not recorded"
     assert not any(Path(p).name == "expected.md" for p in listing)
 

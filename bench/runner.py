@@ -205,6 +205,40 @@ def _check_workdir(workdir: Path, allow_outside_temp: bool) -> None:
         )
 
 
+def run_from_events(events: list[dict], *, stderr: str = "", context: str = "stored transcript") -> ArmRun:
+    """The outcome of a session from its events alone, so that a stored transcript is
+    read by exactly the code that read the live one."""
+    results = [e for e in events if e.get("type") == "result"]
+    if len(results) != 1:
+        raise ValueError(f"expected exactly one result event, got {len(results)} ({context}); "
+                         f"stderr: {stderr[:500]!r}")
+    result = results[0]
+    status = _status(result)
+    if status == "error":
+        raise ArmError(
+            f"claude reported a failure, not an arm outcome (subtype={result.get('subtype')!r}, "
+            f"is_error={result.get('is_error')!r}, {context}): "
+            f"{str(result.get('result'))[:300]!r}"
+        )
+    inp, out = _usage(result)
+    if inp == 0 and out == 0:
+        raise ArmError(f"claude result reports all-zero usage: {result.get('usage')}")
+    init = _init(events)
+    if not init.get("model") or not init.get("claude_code_version"):
+        raise ValueError(f"no usable init event (model / claude_code_version missing): {sorted(init)}")
+    if "num_turns" not in result:
+        raise ValueError(f"claude result event has no num_turns: {sorted(result)}")
+    return ArmRun(
+        transcript=events,
+        input_tokens=inp,
+        output_tokens=out,
+        turns_used=result["num_turns"],
+        exit_status=status,
+        raw={"result": result, "events": events, "stderr": stderr,
+             "model": init["model"], "claude_version": init["claude_code_version"]},
+    )
+
+
 def run_arm(workdir: Path, prompt: str, *, turns: int, plugin_root: Path | None,
             isolate: bool = True, model: str = BENCH_MODEL,
             permission_mode: str = BENCH_PERMISSION_MODE,
@@ -228,35 +262,5 @@ def run_arm(workdir: Path, prompt: str, *, turns: int, plugin_root: Path | None,
     stdout = proc.stdout.decode("utf-8")
     stderr = proc.stderr.decode("utf-8", errors="replace")
 
-    events = _parse_events(stdout)
-    results = [e for e in events if e.get("type") == "result"]
-    if len(results) != 1:
-        raise ValueError(
-            f"expected exactly one result event, got {len(results)} "
-            f"(exit {proc.returncode}, workdir {workdir}); stderr: {stderr[:500]!r}"
-        )
-    result = results[0]
-    status = _status(result)
-    if status == "error":
-        raise ArmError(
-            f"claude reported a failure, not an arm outcome (subtype={result.get('subtype')!r}, "
-            f"is_error={result.get('is_error')!r}, exit {proc.returncode}): "
-            f"{str(result.get('result'))[:300]!r}"
-        )
-    inp, out = _usage(result)
-    if inp == 0 and out == 0:
-        raise ArmError(f"claude result reports all-zero usage: {result.get('usage')}")
-    init = _init(events)
-    if not init.get("model") or not init.get("claude_code_version"):
-        raise ValueError(f"no usable init event (model / claude_code_version missing): {sorted(init)}")
-    if "num_turns" not in result:
-        raise ValueError(f"claude result event has no num_turns: {sorted(result)}")
-    return ArmRun(
-        transcript=events,
-        input_tokens=inp,
-        output_tokens=out,
-        turns_used=result["num_turns"],
-        exit_status=status,
-        raw={"result": result, "events": events, "stderr": stderr,
-             "model": init["model"], "claude_version": init["claude_code_version"]},
-    )
+    return run_from_events(_parse_events(stdout), stderr=stderr,
+                           context=f"exit {proc.returncode}, workdir {workdir}")
