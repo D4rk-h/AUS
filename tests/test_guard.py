@@ -405,7 +405,9 @@ def test_a_database_url_is_shown_by_host_only(project):
 def test_long_input_is_read_quickly_and_still_judged(project):
     """The harness waits, and lets the call through if the hook is too slow."""
     import time
-    for command in ("rm -rf src; echo " + "a" * 400_000, "rm -rf src; " + "a|" * 90_000, "rm -rf src; " + "a > b;" * 30_000,
+    for command in ("rm -rf src; echo '" + "a" * 400_000 + "'", "rm -rf src; echo \"$(cat <<X\n" + "its\n" * 90_000 + "X\n)\"",
+                    "rm -rf src; rails " + "rails a " * 24_000, "rm -rf src; flyway " + "prisma db push " * 13_000,
+                    "rm -rf src; echo " + "a" * 400_000, "rm -rf src; " + "a|" * 90_000, "rm -rf src; " + "a > b;" * 30_000,
                     "rm -rf src\ncat <<X\n" + "line of text\n" * 30_000 + "X\n", "psql -c \"DROP TABLE x;" + "/*" * 90_000 + "\""):
         start = time.perf_counter()
         text = ask(project, command)

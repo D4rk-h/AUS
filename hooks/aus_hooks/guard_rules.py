@@ -118,6 +118,7 @@ class Shell:
         self.checked_out = ""  # branch a previous command in this call switched to
         self.added: list[str] | None = None  # pathspecs of a previous `git add`
         self.add_forced = False  # ...which included ignored files
+        self.loop: dict[str, list[str]] = {}
         self.depth = 0
         self.findings: list[Finding] = []
 
@@ -136,6 +137,7 @@ class Shell:
                 elif cmd.scope == ")":
                     if saved:
                         self.cwd, self.vars = saved.pop()
+                    self.vars.update(self.loop)  # `foreach ($d in ...)` sets it for the block that follows
                 else:
                     self.command(cmd)
         finally:
@@ -207,6 +209,12 @@ class Shell:
         self.outbound(name, args, cmd)
 
     def _ps_assignment(self, words: list[str]) -> bool:
+        looping = next((k for k, v in self.loop.items() if v == ["@"]), None)
+        m = _VAR.match(words[0])
+        if looping or (m and m.end() == len(words[0]) and words[1:2] == ["in"]):  # foreach ($d in 'a','b'), or in @('a','b')
+            values = [v for w in words[0 if looping else 2:] for e in self.expand(w) for v in e.split(",") if v]
+            self.loop = {looping or m.group(1): values}
+            return True
         m = _PS_ASSIGN.match(words[0])
         if not m:
             return False
@@ -338,6 +346,8 @@ class Shell:
             self.add("vcs", "Delete every stash", "git stash clear", "Only by searching for unreachable commits, until git prunes them.")
         elif sub == "merge":
             self.merge(rest, where)
+        elif sub == "worktree" and rest[:1] == ["remove"] and (_short(rest, "f") or "--force" in rest):
+            self.add("vcs", "Remove a worktree with its uncommitted changes", " ".join(_sure(rest)[1:]), "No, for what was not committed.")
         elif sub in ("filter-branch", "filter-repo"):
             self.add("vcs", "Rewrite the history of the repository", "git " + sub, "Only from another clone or a backup.")
         elif (sub == "reflog" and rest[:1] == ["expire"] and not {"-n", "--dry-run"} & set(rest)) or (
@@ -466,7 +476,7 @@ class Shell:
         if "--help" in args or "-h" in args:
             return
         takes = ("-R --repo -X --method -f -F --field --raw-field -H --header --input -b --body --body-file "
-                 "-t --subject --title --match-head-commit -A --author-email --squash-message --sha")
+                 "-t --subject --title --match-head-commit -A --author-email --squash-message --sha --visibility")
         flags = "-s -d --squash --merge --rebase --delete-branch --admin --auto --remove-source-branch --cleanup-tag --confirm"
         if name == "glab":
             takes += " -m"
@@ -484,6 +494,11 @@ class Shell:
         elif pos[:2] == ["repo", "delete"]:
             self.add("vcs", "Delete a repository", next(
                 (w for w in sure if _REPO.match(w)), "one this rule could not name" if len(pos) > 2 else "the current repository"), NO)
+        elif pos[:2] == ["repo", "edit"] and ("--visibility=public" in args or ["--visibility", "public"] in [
+                args[i:i + 2] for i in range(len(args))]):
+            self.add("vcs", "Make a repository public, with its whole history", next(
+                (w for w in sure if _REPO.match(w)), "one this rule could not name" if len(pos) > 2 else "the current repository"),
+                     "It can be made private again, but not what others copied meanwhile.")
         elif pos[:2] == ["release", "delete"]:
             self.add("vcs", "Delete a release and its files", shown, "Only by publishing it again from files you still have.")
         elif pos[:1] == ["api"] and len(pos) > 1:
@@ -518,6 +533,9 @@ class Shell:
                 if not self.routine_pipeline(up):
                     self.add("filesystem", "Delete everything the pipeline finds", "Remove-Item on its results", _RM_UNDO)
                 return
+        if name == "truncate":
+            self.truncate(args)
+            return
         if name == "shred":
             targets = _sure(args, "-n -s --iterations --size", "-u -z --remove --zero -x --exact")
             unread = not targets and bool(args)
@@ -558,6 +576,18 @@ class Shell:
             shown = ", ".join(_show(t) for t in risky[:4]) + (f" and {len(risky) - 4} more" if len(risky) > 4 else "")
             self.add("filesystem", "Delete recursively", shown, _RM_UNDO)
 
+    def truncate(self, args: list[str]) -> None:
+        """`truncate -s 0` on a file that has something in it to lose."""
+        sizes = [a.split("=", 1)[1] for a in args if a.startswith("--size=")] + [
+            m.group(1) or "".join(args[i + 1:i + 2]) for i, a in enumerate(args) for m in [re.match(r"^(?:--size|-c?s)(\d*)$", a)] if m]
+        if "0" not in sizes:
+            return
+        for t in _sure(args, "-s --size -r --reference", "-c --no-create -o --io-blocks"):
+            path = self.path(t)
+            if path and os.path.isfile(path) and os.path.getsize(path) and not (is_regenerable(t) or self.place.is_temporary(path)):
+                self.add("filesystem", "Empty a file", t, _RM_UNDO)
+                return
+
     def find(self, args: list[str]) -> None:
         runs_rm = any(a in ("-exec", "-execdir", "-ok") and _name(args[i + 1]) in ("rm", "shred") for i, a in enumerate(args[:-1]))
         if (runs_rm or "-delete" in args) and not self.routine_find(args):
@@ -589,7 +619,8 @@ class Shell:
                 ways[-1].append(a)
         named = [[w[i + 1] for i, a in enumerate(w[:-1]) if a in _FIND_NAMES and (i == 0 or w[i - 1] not in ("!", "-not"))] for w in ways]
         wanted = [n for names in named for n in names]
-        return all(named) and all(is_regenerable(w.strip("*") if "/" in w else w) for w in wanted)
+        return all(named) and all(
+            is_regenerable(w.strip("*") if "/" in w else w) or bool(_LITTER.match(w)) for w in wanted)
 
     def routine_pipeline(self, upstream: list[Command]) -> bool:
         for c in upstream:
@@ -617,7 +648,8 @@ class Shell:
         if self.place.in_workspace(path):
             root = max((r for r in self.place.roots if under(path, r)), key=len)
             rest = path[len(root):]
-            return not is_regenerable(rest) and rest != "/site"  # a documentation build, when it is at the top
+            built_docs = posixpath.basename(path) == "site" and os.path.isfile(posixpath.dirname(path) + "/mkdocs.yml")
+            return not is_regenerable(rest) and not built_docs
         return not is_regenerable(posixpath.basename(path))
 
     # -- family 3: data -----------------------------------------------------------------
@@ -643,11 +675,11 @@ class Shell:
         elif name in ("mongosh", "mongo") and re.search(r"\.dropDatabase\(|\.drop\(|\.deleteMany\(\s*(\{\s*\})?\s*\)", " ".join(args) + cmd.stdin):
             self.add("data", "Drop or empty a MongoDB collection or database", "the script passed to " + name, "Only from a backup.")
         elif not self.infrastructure(name, args, cmd):
-            line = " ".join([name] + args)
+            line = " ".join([name] + args)[:5000]  # the patterns below go back over it
             if (env.get("RAILS_ENV") or env.get("NODE_ENV") or env.get("APP_ENV")) == "test":
                 return
             reset = _RESETS.search(line)
-            if reset:
+            if reset and "--dry-run" not in args:
                 self.add("data", "Reset a database, erasing its contents", reset.group(0), "Only from a backup.")
             elif _MIGRATES.search(line) and not re.search(r"--(sql|dry-run|local|pretend|plan|check|fake)\b", line):
                 host = self._remote_database(args, env)
@@ -816,6 +848,8 @@ _WRITE_UNDO = "Only if you have a copy: git does not track this location for thi
 
 UNREAD_HOST = "a host this rule could not read"
 _REPO = re.compile(r"^(?:https?://\S+/)?[\w.-]+/[\w./-]+$")
+# Leftovers people clear out by name across a project.
+_LITTER = re.compile(r"^(?:\*\.(?:bak|snap|min\.js)|desktop\.ini|\*:zone\.identifier)$", re.I)
 _FIND_NAMES = ("-name", "-iname", "-path", "-ipath", "-wholename", "-regex", "-iregex")
 _AWS_NAMES = ("--db-instance-identifier", "--db-cluster-identifier", "--table-name")
 # The option carrying SQL, alone or at the end of a cluster of flags: -c, -Atc, -tAc"...", -Be.
@@ -833,7 +867,7 @@ _PUBLISHES = [[noun, verb] for noun in ("pr", "issue", "release", "gist", "mr", 
 _RESETS = re.compile(
     r"\b(?:rails|rake) (?:\S+ )*db:(?:drop|reset|migrate:reset)\b|\bprisma migrate reset\b|\bprisma db push .*--force-reset\b"
     r"|\bartisan (?:migrate:(?:fresh|refresh|reset)|db:wipe)\b|\bmanage\.py flush\b|\bsupabase db reset\b|\bmix ecto\.(?:drop|reset)\b"
-    r"|\bsequelize(?:-cli)? db:drop\b|\btypeorm schema:drop\b|\bflyway .*\bclean\b|\bdbmate drop\b")
+    r"|\bdotnet(?: |-)ef database drop\b|\bsequelize(?:-cli)? db:drop\b|\btypeorm schema:drop\b|\bflyway .*\bclean\b|\bdbmate drop\b")
 _MIGRATES = re.compile(
     r"\balembic (?:\S+ )*(?:upgrade|downgrade)\b|\bprisma (?:migrate deploy|migrate dev|db push)\b|\bmanage\.py migrate\b"
     r"|\b(?:rails|rake) (?:\S+ )*db:(?:migrate|rollback)\b|\bknex migrate:(?:latest|up|down|rollback)\b"

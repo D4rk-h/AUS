@@ -39,7 +39,12 @@ class Command:
 
 def parse(text: str, powershell: bool = False) -> list[Command]:
     reader = _Reader(_FORGED.sub("", text[:MAX_INPUT]), powershell)
-    reader.read(0, "", 0)
+    try:
+        reader.read(0, "", 0)
+    except ValueError:
+        if len(text) <= MAX_INPUT:
+            raise
+        # The cut fell inside a string. What was read before it is still worth judging.
     return reader.out
 
 
