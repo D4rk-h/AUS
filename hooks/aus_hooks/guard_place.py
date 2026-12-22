@@ -25,18 +25,21 @@ REGENERABLE = frozenset((
     "node_modules dist build out target obj coverage htmlcov tmp temp .tmp .temp .cache .next .nuxt .output .turbo "
     ".svelte-kit .angular .parcel-cache .vite .gradle .dart_tool .eggs .tox .nox .venv venv __pycache__ "
     ".pytest_cache .mypy_cache .ruff_cache .hypothesis .nyc_output .terraform .serverless deriveddata pods storybook-static "
-    "test-results playwright-report _site _build .astro .vercel .netlify "
+    "test-results playwright-report .ipynb_checkpoints lib-cov _site _build .astro .vercel .netlify "
     "package-lock.json yarn.lock pnpm-lock.yaml bun.lock uv.lock poetry.lock"
 ).split())
 
 
 # Files of the same kind, as a name, a glob or the tail of a regex: *.pyc, '\\.log$'.
 _GENERATED_FILE = re.compile(
-    r"(?:\.(?:pyc|pyo|o|obj|class|log|tmp|swp|swo|orig|rej|pid|tsbuildinfo|egg-info|coverage)|\.ds_store|thumbs\.db|~)"
+    r"(?:\.(?:pyc|pyo|o|obj|class|log|tmp|swp|swo|orig|rej|pid|tsbuildinfo|egg-info|coverage)|\.ds_store|thumbs\.db|(?<=.)~)"
     r"\*?[$'\")]*$", re.I)
 
 
 def is_regenerable(path: str) -> bool:
+    # `\\.` is an escaped dot in a regex, and the start of a hidden directory in a Windows path.
+    if any(p in REGENERABLE for p in path.lower().replace("\\", "/").split("/")):
+        return True
     parts = [p.lower() for p in path.replace("\\.", ".").replace("\\", "/").split("/") if p]
     if any(p in REGENERABLE or p.endswith(".egg-info") for p in parts):
         return True

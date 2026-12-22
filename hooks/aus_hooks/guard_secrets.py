@@ -157,7 +157,8 @@ def redact(text: str) -> str:
         text = pattern.sub("[redacted]", text)
     for pattern in (_LABELLED, _CARD, _IBAN, _SSN, _DNI):
         text = pattern.sub("[redacted]", text)
-    text = re.sub(r"(://)[^\s/@]{1,300}@", r"\1[redacted]@", text)
+    # To the last @ of the word: a password may hold a raw @ or / of its own.
+    text = re.sub(r"://([^\s\"'`]+)", lambda m: "://[redacted]@" + m.group(1).rsplit("@", 1)[1] if "@" in m.group(1) else m.group(0), text)
     return _SECRET_OPTION.sub(r"\1[redacted]", text)
 
 
@@ -171,6 +172,19 @@ _SECRET_OPTION = re.compile(
 _SENSITIVE_FILE = re.compile(
     r"^(?:\.env(?:\.(?!example|sample|template|dist|defaults|test)[\w.-]+)?|id_(?:rsa|dsa|ecdsa|ed25519)|.*\.key|.*key.*\.pem"
     r"|.*\.(?:p12|pfx|jks|keystore)|\.netrc|\.pgpass|\.npmrc|\.pypirc|credentials(?:\.json)?|service[-_]account.*\.json)$", re.I)
+
+
+# Kept apart from the list above because committing a secrets.yml is often right (encrypted, or
+# full of references), while a directory of credentials is only ever sent whole by mistake.
+_SENSITIVE_PLACE = re.compile(
+    r"(?:^|/)(?:\.(?:aws|ssh|gnupg|kube)(?=(?:/[.*]*)?$)|\.kube/config$|\.aws/config$|secrets?\.ya?ml$)", re.I)
+
+
+def sensitive_to_send(path: str) -> str:
+    """The name to show for a file or directory that normally holds credentials, or ''."""
+    path = path.replace("\\", "/")
+    m = _SENSITIVE_PLACE.search(path)
+    return m.group(0).lstrip("/") if m else path.rstrip("/").rsplit("/", 1)[-1] if is_sensitive_file(path) else ""
 
 
 def is_sensitive_file(path: str) -> bool:

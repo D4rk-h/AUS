@@ -32,13 +32,19 @@ class Command:
         self.redirects: list[tuple[str, str]] = []  # (">" or "<", target)
         self.stdin = ""  # heredoc or here-string text
         self.pipe_from: Command | None = None
+        self.subs: list[Command] = []  # what runs inside its $(...), whose output is part of its words
         self.scope = scope
         self.xargs = self.container = False  # set by the rules while unwrapping
 
 
 def parse(text: str, powershell: bool = False) -> list[Command]:
     reader = _Reader(_FORGED.sub("", text[:MAX_INPUT]), powershell)
-    reader.read(0, "", 0)
+    try:
+        reader.read(0, "", 0)
+    except ValueError:
+        if len(text) <= MAX_INPUT:
+            raise
+        # The cut fell inside a string. What was read before it is still worth judging.
     return reader.out
 
 
@@ -48,12 +54,14 @@ class _Reader:
         self.ps = powershell
         self.escape = "`" if powershell else "\\"
         self.out: list[Command] = []
+        self.subs: list[Command] = []  # substitutions read since the current command began
 
     def nested(self, i: int, stop: str, depth: int) -> tuple[str, int]:
         """Read a command substitution; its commands are emitted in their own scope."""
-        first = len(self.out)
+        first, outer, self.subs = len(self.out), self.subs, []
         self.out.append(Command("("))
         i = self.read(i, stop, depth + 1)
+        self.subs = outer + [c for c in self.out[first:] if not c.scope]
         inner = [c for c in self.out[first:] if c.words]
         self.out.append(Command(")"))
         made_temp = len(inner) == 1 and inner[0].words[0] == "mktemp"
@@ -206,6 +214,7 @@ class _Reader:
             end_word()
             pending = ""
             done = cmd
+            done.subs, self.subs = self.subs, []
             if done.words or done.redirects:
                 self.out.append(done)
             cmd = Command()
