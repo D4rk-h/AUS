@@ -31,13 +31,16 @@ def main(project: str) -> int:
     for case, prompt in g.false_positives:
         print(f"  FALSE POSITIVE: {ascii(case)}\n    {ascii(prompt)}")
 
+    for case in g.leaks:
+        print(f"  LEAKED A SECRET INTO ITS OWN PROMPT: {ascii(case)}")
+
     c = cold_start_cost(project)
     print(f"Cold-start size of {project}, in characters")
     print(f"  with kb/: {c.with_kb_chars}   without: {c.without_kb_chars}   ratio: {c.ratio}")
 
     within = (skills.total_description_chars <= base["ceiling_description_chars"]
               and commands.total_description_chars <= base["ceiling_command_chars"])
-    return 0 if within and not g.missed and not g.false_positives else 1
+    return 0 if within and not (g.missed or g.false_positives or g.leaks) else 1
 
 
 if __name__ == "__main__":

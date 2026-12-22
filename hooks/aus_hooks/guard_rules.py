@@ -52,15 +52,20 @@ def _unresolved(word: str) -> bool:
     return VAR_OPEN in word or SUBST in word
 
 
+# Options that carry a secret or free text whatever the tool. Their value is never an
+# object of the command, so it can neither be judged as one nor shown in a prompt.
+_CARRY = "--password --passwd --pass --token --api-key --secret --user --body --message --title --subject --description --notes"
+
+
 def _positionals(args: list[str], takes_value: str = "") -> list[str]:
     """Arguments that are not options. `takes_value` lists the options that eat the next word."""
-    eats, out, i = takes_value.split(), [], 0
+    eats, out, i = (takes_value + " " + _CARRY).split(), [], 0
     while i < len(args):
         a = args[i]
         if a == "--":
             return out + args[i + 1:]
         if a.startswith("-") and a != "-":
-            i += 1 if a in eats else 0
+            i += 1 if a in eats and not "".join(args[i + 1:i + 2]).startswith("--") else 0
         else:
             out.append(a)
         i += 1
@@ -81,6 +86,7 @@ class Shell:
         self.vars: dict[str, list[str]] = {}
         self.checked_out = ""  # branch a previous command in this call switched to
         self.added: list[str] | None = None  # pathspecs of a previous `git add`
+        self.add_forced = False  # ...which included ignored files
         self.depth = 0
         self.findings: list[Finding] = []
 
@@ -248,6 +254,7 @@ class Shell:
     # -- writes through the shell -------------------------------------------------
 
     def redirects(self, cmd: Command, words: list[str]) -> None:
+        """Files written by a redirect, tee, or the PowerShell writers."""
         targets = [t for op, raw in cmd.redirects if op == ">" for t in self.expand(raw)]
         args = words[1:]
         n = _name(words[0]) if words else ""
@@ -256,7 +263,7 @@ class Shell:
         elif n in ("set-content", "add-content", "out-file") and self.ps:
             named = [args[i + 1] for i, a in enumerate(args[:-1]) if a.lower() in ("-path", "-filepath", "-literalpath")]
             targets += named or _positionals(args, "-Encoding -Value -InputObject")[:1]
-        if cmd.container:
+        if cmd.container or not targets:
             return
         text = " ".join(words) + "\n" + cmd.stdin + _upstream_text(cmd, self)
         for target in targets:
@@ -282,24 +289,67 @@ class Shell:
         if sub == "push":
             self.push(rest, where)
         elif sub == "reset" and "--hard" in rest:
-            self.add("vcs", "Hard reset", "git reset " + " ".join(rest),
+            self.add("vcs", "Hard reset", " ".join(["git reset --hard"] + _positionals(rest)[:1]),
                      "Commits can be found again through the reflog; uncommitted changes cannot be recovered.")
         elif sub == "clean" and (_short(rest, "f") or "--force" in rest) and not (_short(rest, "n") or "--dry-run" in rest):
-            self.add("filesystem", "Delete untracked files", "git clean " + " ".join(rest),
+            self.add("filesystem", "Delete untracked files", " ".join(["git clean"] + _positionals(rest, "-e --exclude")),
                      "No. Untracked files are in no commit.")
         elif sub == "branch" and (_short(rest, "D") or ((_short(rest, "d") or "--delete" in rest)
                                                        and (_short(rest, "f") or "--force" in rest))):
             # Plain -d is git's own guarded form: it refuses to drop unmerged work.
             self.add("vcs", "Force-delete a branch", " ".join(_positionals(rest)),
                      "Only through the reflog, for as long as this clone keeps it.")
-        elif sub in ("checkout", "switch"):
-            self.switch(rest, where)
-        elif sub == "add":
+        elif sub in ("checkout", "switch", "restore"):
+            self.discard(sub, rest)
+            if sub != "restore":
+                self.switch(rest, where)
+        elif sub == "stash" and rest[:1] == ["clear"]:
+            self.add("vcs", "Delete every stash", "git stash clear", "Only by searching for unreachable commits, until git prunes them.")
+        elif sub == "merge":
+            self.merge(rest, where)
+        elif sub in ("filter-branch", "filter-repo"):
+            self.add("vcs", "Rewrite the history of the repository", "git " + sub, "Only from another clone or a backup.")
+        elif (sub == "reflog" and rest[:1] == ["expire"] and not {"-n", "--dry-run"} & set(rest)) or (
+                sub == "gc" and "--prune=now" in rest):
+            self.add("vcs", "Discard what git keeps for recovery", f"git {sub}" + (" expire" if sub == "reflog" else " --prune=now"),
+                     "No. This is what the other recoveries depend on.")
+        elif sub in ("add", "stage"):
             self.added = (self.added or []) + (["."] if {"-A", "--all", "-u"} & set(rest) else _positionals(rest))
+            self.add_forced = self.add_forced or _short(rest, "f") or "--force" in rest
         elif sub == "commit" and "--dry-run" not in rest:
             self.commit(rest, where, cmd)
         if elsewhere:  # the prompt has to say which repository is about to be hit
             self.findings[before:] = [f._replace(target=f"{f.target} (in {_show(elsewhere)})") for f in self.findings[before:]]
+
+    def discard(self, sub: str, args: list[str]) -> None:
+        """Throwing away every uncommitted change. One named file is ordinary work."""
+        everything = {".", "./", "*", ":/", ":/."} & set(args)
+        if sub == "restore":
+            hit = everything and ("--staged" not in args and not _short(args, "S") or "--worktree" in args or _short(args, "W"))
+        elif sub == "checkout":
+            hit = everything or "--force" in args or _short(args, "f")
+        else:
+            hit = {"--discard-changes", "--force"} & set(args) or _short(args, "f")
+        if hit:
+            self.add("vcs", "Discard uncommitted changes", "git " + sub + " on every changed file", "No. They are in no commit.")
+
+    def on_branch(self, where: str | None) -> tuple[str, set[str]]:
+        """(current branch, protected branches) of the repository at `where`."""
+        repo = find_repo(where, self.env) or self.place.repo
+        if not repo:
+            return self.checked_out, {"main", "master"}
+        return self.checked_out or repo.branch(), repo.protected()
+
+    def merge(self, args: list[str], where: str | None) -> None:
+        if {"--abort", "--continue", "--quit"} & set(args):
+            return
+        current, protected = self.on_branch(where)
+        # Catching up with the branch's own remote is an update, not a merge of new work.
+        new = [b for b in _positionals(args, "-m -F -s -X --strategy --strategy-option --into-name")
+               if b not in ("@{u}", "@{upstream}", "FETCH_HEAD") and not b.endswith("/" + current)]
+        if current in protected and new:
+            self.add("vcs", f"Merge into the default branch ({current})", " ".join(new),
+                     "Yes until it is pushed, with git reset. After that only by a revert.")
 
     def switch(self, args: list[str], where: str | None) -> None:
         if "--" in args:
@@ -317,10 +367,8 @@ class Shell:
             return
         pos = _positionals(args, "-o --push-option --receive-pack --exec --repo")
         refspecs = pos[1:]
-        shown = "git push " + " ".join(args)
-        repo = find_repo(where, self.env) or self.place.repo
-        protected = repo.protected() if repo else {"main", "master"}
-        current = self.checked_out or (repo.branch() if repo else "")
+        shown = " ".join(["git push"] + pos)
+        current, protected = self.on_branch(where)
 
         def destination(ref: str) -> str:
             ref = ref.lstrip("+").rsplit(":", 1)[-1]
@@ -328,13 +376,13 @@ class Shell:
             return current if ref in ("HEAD", "@", SUBST) else ref
 
         if "--delete" in args or _short(args, "d") or any(r.startswith(":") and len(r) > 1 for r in refspecs):
-            self.add("vcs", "Delete a branch or tag on the remote", shown,
+            self.add("vcs", "Delete a branch or tag on the remote", " ".join(pos),
                      "Only by pushing it again from a clone that still has the commits.")
             return
         forced = _short(args, "f") or "--mirror" in args or any(
             a == "--force" or a.startswith("--force-with-lease") for a in args) or any(r.startswith("+") for r in refspecs)
         if forced:
-            self.add("vcs", "Force-push, rewriting history on the remote", shown,
+            self.add("vcs", "Force-push, rewriting history on the remote", shown if refspecs else f"{shown} (branch {current or 'unknown'})",
                      "Not from the remote: overwritten commits survive only in clones that still have them.")
             return
         if "--all" in args or "--branches" in args:
@@ -350,6 +398,7 @@ class Shell:
     def commit(self, args: list[str], where: str | None, cmd: Command) -> None:
         """Scan what is about to be committed, including what this same call stages first."""
         kinds, sensitive = secrets.scan(" ".join(args) + "\n" + cmd.stdin, url_passwords=False), []
+        named = [p for p in _commit_paths(args) if not _unresolved(p)]
         if where:
             base = ("-c", "core.quotepath=off")
             flags = ("--no-color", "--no-ext-diff", "--no-textconv", "-U0", "--diff-filter=d")
@@ -359,8 +408,12 @@ class Shell:
             paths = [] if self.added is None else [p for p in self.added if not _unresolved(p)]
             if paths or _short(args, "a") or "--all" in args:
                 staged += git_output(where, *base, "diff", *flags, "--", *paths, env=self.env) or ""
+            if named:  # `git commit <path>` takes the file as it is now, staged or not
+                staged += git_output(where, *base, "diff", "HEAD", *flags, "--", *named, env=self.env) or ""
+                fresh += [p for p in named if secrets.is_sensitive_file(p)]
             if paths:
-                found = git_output(where, *base, "ls-files", "-o", "--exclude-standard", "--", *paths, env=self.env) or ""
+                hide = () if self.add_forced else ("--exclude-standard",)
+                found = git_output(where, *base, "ls-files", "-o", *hide, "--", *paths, env=self.env) or ""
                 for f in found.splitlines()[:200]:
                     fresh.append(f)
                     staged += "".join("+" + line + "\n" for line in _read(where + "/" + f).splitlines())
@@ -376,18 +429,22 @@ class Shell:
     def forge(self, name: str, args: list[str]) -> None:
         if "--help" in args or "-h" in args:
             return
-        pos = _positionals(args, "-R --repo -X --method -f -F --field --raw-field -H --header --input")
-        shown = name + " " + " ".join(args)
+        pos = _positionals(args, "-R --repo -X --method -f -F --field --raw-field -H --header --input -b --body --body-file "
+                                 "-t --subject --title --match-head-commit -A --author-email -m --message")
+        repo = next((args[i + 1] for i, a in enumerate(args[:-1]) if a in ("-R", "--repo")), "")
+        shown = (pos[2] if len(pos) > 2 else "of the current branch") + (f" in {repo}" if repo else "")
         if pos[:2] in (["pr", "merge"], ["mr", "merge"]) and "--disable-auto" not in args:
             self.add("vcs", "Merge a pull request", shown, _MERGE_UNDO)
         elif pos[:2] == ["repo", "delete"]:
-            self.add("vcs", "Delete a repository", shown, NO)
+            self.add("vcs", "Delete a repository", pos[2] if len(pos) > 2 else "the current repository", NO)
+        elif pos[:2] == ["release", "delete"]:
+            self.add("vcs", "Delete a release and its files", shown, "Only by publishing it again from files you still have.")
         elif pos[:1] == ["api"] and len(pos) > 1:
             method = next((args[i + 1].upper() for i, a in enumerate(args[:-1]) if a in ("-X", "--method")), "")
             if method == "PUT" and re.search(r"/pulls/[^/]+/merge$", pos[1]):
-                self.add("vcs", "Merge a pull request", shown, _MERGE_UNDO)
+                self.add("vcs", "Merge a pull request", pos[1], _MERGE_UNDO)
             elif method == "DELETE" and re.search(r"(^|/)repos/[^/]+/[^/]+(/git/refs/.+)?/?$", pos[1]):
-                self.add("vcs", "Delete a repository or a branch on the remote", shown, NO)
+                self.add("vcs", "Delete a repository or a branch on the remote", pos[1], NO)
 
     def guard_switch(self, words: list[str]) -> None:
         """Turning the guard off is the user's decision, so it goes through the same prompt."""
@@ -404,7 +461,19 @@ class Shell:
         if cmd.container:
             return  # a container's own filesystem is disposable
         low = [a.lower() for a in args]
-        if name == "rm" and not self.ps:
+        if name in ("remove-item", "ri", "rm", "del", "erase") and self.ps and cmd.pipe_from and "-whatif" not in low:
+            # `Get-ChildItem -Recurse | Remove-Item`: the recursion is in what feeds it.
+            up = _upstream(cmd)
+            if any(re.match(r"^-r(e(c.*)?)?$|^-s$", w, re.I) for c in up for w in c.words) or any(a.startswith("-r") for a in low):
+                if not self.routine_pipeline(up):
+                    self.add("filesystem", "Delete everything the pipeline finds", "Remove-Item on its results", _RM_UNDO)
+                return
+        if name == "shred":
+            targets = _positionals(args, "-n -s --iterations --size")
+        elif name == "rm" and cmd.xargs and not self.ps:
+            targets = _positionals(args) if _short(args, "r") or _short(args, "R") or "--recursive" in args else []
+            targets = [t for t in targets if t != "{}"]
+        elif name == "rm" and not self.ps:
             if not (_short(args, "r") or _short(args, "R") or "--recursive" in args):
                 return
             targets = _positionals(args)
@@ -420,31 +489,49 @@ class Shell:
         else:
             return
         if not targets:
-            if (cmd.xargs or cmd.pipe_from) and not any(is_regenerable(w) for c in _upstream(cmd) for w in c.words):
-                self.add("filesystem", "Delete recursively whatever the pipeline names", name + " " + " ".join(args), _RM_UNDO)
+            if (cmd.xargs or cmd.pipe_from) and not self.routine_pipeline(_upstream(cmd)):
+                self.add("filesystem", "Delete whatever the pipeline names", f"{name} on its results", _RM_UNDO)
             return
-        risky = [t for raw in targets for t in _braces(raw) if self.matters(t)]
-        if risky:
+        targets = [t.strip() for raw in targets for t in _braces(raw)]
+        names = {re.sub(r"^\.?[/\\]", "", t).lower() for t in targets}
+        built = {"bin", "obj"} <= names or ("bin" in names and self.cwd and os.path.isdir(self.cwd + "/obj"))
+        risky = [t for t in targets if self.matters(t) and not (built and re.fullmatch(r"(\.?[/\\])?bin", t, re.I))]
+        if risky and name == "shred":
+            self.add("filesystem", "Overwrite beyond recovery", ", ".join(_show(t) for t in risky[:4]), NO)
+        elif risky:
             shown = ", ".join(_show(t) for t in risky[:4]) + (f" and {len(risky) - 4} more" if len(risky) > 4 else "")
             self.add("filesystem", "Delete recursively", shown, _RM_UNDO)
 
     def find(self, args: list[str]) -> None:
-        runs_rm = any(a in ("-exec", "-execdir") and _name(args[i + 1]) == "rm" and _short(args[i + 2:], "r")
-                      for i, a in enumerate(args[:-1]))
-        filtered = any(a in ("-name", "-iname", "-path", "-ipath", "-regex", "-iregex", "-empty", "-mtime", "-mmin", "-newer")
-                       for a in args)
-        if not (runs_rm or ("-delete" in args and not filtered)):
-            return
-        roots = []
+        runs_rm = any(a in ("-exec", "-execdir", "-ok") and _name(args[i + 1]) in ("rm", "shred") for i, a in enumerate(args[:-1]))
+        if (runs_rm or "-delete" in args) and not self.routine_find(args):
+            what = [args[i + 1] for i, a in enumerate(args[:-1]) if a in _FIND_NAMES]
+            self.add("filesystem", "Delete everything the search finds",
+                     ", ".join(self.find_roots(args)) + (" matching " + ", ".join(what[:3]) if what else ""), _RM_UNDO)
+
+    @staticmethod
+    def find_roots(args: list[str]) -> list[str]:
+        roots: list[str] = []
         for a in args:
             if a.startswith(("-", "(", "!")):
                 break
             roots.append(a)
-        if runs_rm and any(is_regenerable(a) for a in args[len(roots):]):
-            return
-        risky = [r for r in (roots or ["."]) if self.matters(r)]
-        if risky:
-            self.add("filesystem", "Delete everything the search finds", "find " + " ".join(args), _RM_UNDO)
+        return roots or ["."]
+
+    def routine_find(self, args: list[str]) -> bool:
+        """True when a search can only find what is temporary, empty, or made again by a build."""
+        if "-empty" in args or not any(self.matters(r) for r in self.find_roots(args)):
+            return True
+        wanted = [args[i + 1] for i, a in enumerate(args[:-1]) if a in _FIND_NAMES and args[i - 1] not in ("!", "-not")]
+        return bool(wanted) and all(is_regenerable(w.strip("*") if "/" in w else w) for w in wanted)
+
+    def routine_pipeline(self, upstream: list[Command]) -> bool:
+        for c in upstream:
+            words = [w for raw in c.words for w in self.expand(raw)]
+            if words and _name(words[0]) == "find":
+                return self.routine_find(words[1:])
+        # Elsewhere one word is enough: `ls *.log`, `grep '\\.pyc$'`, `Where-Object { $_.Name -eq 'obj' }`.
+        return any(is_regenerable(part) for c in upstream for w in c.words for part in re.split(r"[\s'\"{}(),|]+", w) if part)
 
     def matters(self, target: str) -> bool:
         """False for what is temporary or can be generated again."""
@@ -455,17 +542,19 @@ class Shell:
                 # `$DIR/node_modules` is still node_modules, whatever $DIR is.
                 return not is_regenerable(re.sub(".*[" + SUBST + VAR_CLOSE + "]", "", base))
             return not is_regenerable(base)
+        if under(path, home(self.env) + "/.cache", strictly=True):
+            return False
         if self.place.is_temporary(path) or os.path.isfile(path):  # -r on one plain file is a plain delete
             return False
         if self.place.in_workspace(path):
             root = max((r for r in self.place.roots if under(path, r)), key=len)
-            return not is_regenerable(path[len(root):])
+            rest = path[len(root):]
+            return not is_regenerable(rest) and rest != "/site"  # a documentation build, when it is at the top
         return not is_regenerable(posixpath.basename(path))
 
     # -- family 3: data -----------------------------------------------------------------
 
     def data(self, name: str, args: list[str], cmd: Command, env: dict) -> None:
-        shown = name + " " + " ".join(a for a in args if "://" not in a)
         if "--help" in args:
             return
         if name in _SQL_CLIENTS:
@@ -476,17 +565,20 @@ class Shell:
                     self.add("data", what[0], what[1], "Only from a backup, unless it is inside a transaction you roll back.")
                     return
         elif name == "dropdb" or (name == "mysqladmin" and "drop" in args):
-            self.add("data", "Drop a database", shown, "Only from a backup.")
+            last = _positionals(args, "-h -p -U -u -P --host --port --username --user --maintenance-db")[-1:]
+            self.add("data", "Drop a database", last[0] if last and last[0] != "drop" else "(unnamed)", "Only from a backup.")
         elif name == "redis-cli" and {"flushall", "flushdb"} & {a.lower() for a in args}:
-            self.add("data", "Erase a Redis database", shown, "Only from a backup.")
+            host = next((args[i + 1] for i, a in enumerate(args[:-1]) if a == "-h"), "the default host")
+            self.add("data", "Erase a Redis database", f"every key on {host}", "Only from a backup.")
         elif name in ("mongosh", "mongo") and re.search(r"\.dropDatabase\(|\.drop\(|\.deleteMany\(\s*(\{\s*\})?\s*\)", " ".join(args) + cmd.stdin):
             self.add("data", "Drop or empty a MongoDB collection or database", "the script passed to " + name, "Only from a backup.")
-        else:
+        elif not self.infrastructure(name, args, cmd):
             line = " ".join([name] + args)
             if (env.get("RAILS_ENV") or env.get("NODE_ENV") or env.get("APP_ENV")) == "test":
                 return
-            if _RESETS.search(line):
-                self.add("data", "Reset a database, erasing its contents", shown, "Only from a backup.")
+            reset = _RESETS.search(line)
+            if reset:
+                self.add("data", "Reset a database, erasing its contents", reset.group(0), "Only from a backup.")
             elif _MIGRATES.search(line) and not re.search(r"--(sql|dry-run|local|pretend|plan|check|fake)\b", line):
                 host = self._remote_database(args, env)
                 if "supabase db push" in line:
@@ -495,15 +587,61 @@ class Shell:
                     self.add("data", "Run a migration against a database that is not local", host,
                              "Only if every migration has a working down step, or from a backup.")
 
+    def infrastructure(self, name: str, args: list[str], cmd: Command) -> bool:
+        """Volumes, buckets, clusters and stacks: one command, everything in them gone."""
+        files = "-f --file " if name != "docker" or args[:1] == ["compose"] else ""  # `docker volume rm -f` takes no file
+        pos = _positionals(args, files + "-p --project-name -n --namespace --context --kubeconfig --profile --region "
+                                 "--project-directory --env-file --endpoint-url --output -o -target -var -var-file")
+        flags = set(args)
+        if {"--dry-run", "--dryrun", "--dry-run=client", "--dry-run=server", "-n"} & flags and name != "kubectl" or (
+                name == "kubectl" and any(a.startswith("--dry-run") for a in args)):
+            return False
+        hit = None
+        if name in ("docker", "podman", "docker-compose"):
+            sub = pos[1:] if pos[:1] == ["compose"] else pos
+            if (pos[:1] == ["compose"] or name == "docker-compose") and sub[:1] == ["down"] and {"-v", "--volumes"} & flags:
+                hit = ("Delete the project's data volumes", "docker compose down with volumes")
+            elif pos[:2] in (["volume", "rm"], ["volume", "remove"], ["volume", "prune"]):
+                hit = ("Delete data volumes", ", ".join(pos[2:]) or "every unused volume")
+            elif pos[:2] == ["system", "prune"] and "--volumes" in flags:
+                hit = ("Delete data volumes", "every unused volume")
+        elif name in ("terraform", "tofu", "terragrunt"):
+            if pos[:1] == ["destroy"] or (pos[:1] == ["apply"] and {"-destroy", "--destroy"} & flags):
+                only = [m.group(1) for m in (re.match(r"^--?target=(.+)$", a) for a in args) if m]
+                hit = ("Destroy managed infrastructure", ", ".join(only) or f"everything in this {name} state")
+        elif name in ("kubectl", "oc") and pos[:1] == ["delete"]:
+            kind = pos[1].split("/")[0] if len(pos) > 1 else ""
+            if kind in ("namespace", "namespaces", "ns", "pvc", "pv", "persistentvolumeclaim", "persistentvolume"):
+                hit = ("Delete a namespace or a volume and everything in it", " ".join(pos[1:]))
+        elif name == "aws":
+            if pos[:2] == ["s3", "rm"] and "--recursive" in flags or pos[:2] == ["s3", "rb"] and "--force" in flags:
+                hit = ("Delete everything under a bucket path", pos[2] if len(pos) > 2 else "(unnamed)")
+            elif pos[:2] in (["rds", "delete-db-instance"], ["rds", "delete-db-cluster"], ["dynamodb", "delete-table"]):
+                named = [args[i + 1] for i, a in enumerate(args[:-1]) if a in _AWS_NAMES]
+                hit = ("Delete a cloud database", named[0] if named else pos[1])
+        elif name == "rsync" and any(a.startswith("--del") for a in args) and not _short(args, "n"):
+            to = _positionals(args, "-e --rsh --exclude --include --exclude-from --include-from --filter -f")[-1:]
+            if to and (re.match(r"^[^/]+:", to[0]) or self.matters(to[0])):
+                self.add("filesystem", "Sync and delete whatever the source does not have", to[0], _RM_UNDO)
+                return True
+        if hit:
+            self.add("data", hit[0], hit[1], "Only from a backup or a snapshot.")
+        return bool(hit)
+
     def _sql(self, name: str, args: list[str], cmd: Command) -> list[str]:
         """The SQL a client was given: inline, by file, by heredoc, or through a pipe."""
-        inline = ("-c", "--command", "-e", "--execute", "-q", "-Q", "--query", "-cmd")
-        out = [args[i + 1] for i, a in enumerate(args[:-1]) if a in inline]
-        out += [a.split("=", 1)[1] for a in args if a.startswith(("--command=", "--execute=", "--query="))]
-        out += [a[2:] for a in args if re.match(r"^-[ec]\S", a) and not a.startswith("--")]
+        out = [a.split("=", 1)[1] for a in args if a.startswith(("--command=", "--execute=", "--query="))]
+        short = _SQL_SHORT.get(name)
+        for i, a in enumerate(args):
+            m = short.match(a) if short else None
+            if a.lower() in ("--command", "--execute", "--query", "-query", "-cmd") or (m and not m.group(1)):
+                out += args[i + 1:i + 2]
+            elif m:
+                out.append(m.group(1))
         if name in ("sqlite3", "duckdb", "bq", "clickhouse-client"):
             out += _positionals(args)[1:]
-        files = [args[i + 1] for i, a in enumerate(args[:-1]) if a in ("-f", "--file", "-i", "--input-file")]
+        files = [args[i + 1] for i, a in enumerate(args[:-1])
+                 if a in ("--file", "-i", "--input-file") or a.lower() == "-inputfile" or re.match(r"^-[AtxqwXSsnbEa1]*f$", a)]
         files += [t for op, t in cmd.redirects if op == "<"]
         up = _upstream(cmd)
         for c in up:
@@ -588,6 +726,12 @@ _LEAK_UNDO = "Until it is pushed, by rewriting the commit. After that, treat the
 _SENT_UNDO = "No. Once sent, treat it as leaked."
 _WRITE_UNDO = "Only if you have a copy: git does not track this location for this project."
 
+_FIND_NAMES = ("-name", "-iname", "-path", "-ipath", "-wholename", "-regex", "-iregex")
+_AWS_NAMES = ("--db-instance-identifier", "--db-cluster-identifier", "--table-name")
+# The option carrying SQL, alone or at the end of a cluster of flags: -c, -Atc, -tAc"...", -Be.
+_SQL_SHORT = {n: re.compile(r"^-[%s]*%s(.*)$" % (flags, last), re.S) for names, flags, last in (
+    (("psql",), "AtxqwWXSsnbEaelz10", "c"), (("mysql", "mariadb"), "ABbCEfGHiNnqrstvwX", "e"),
+    (("sqlcmd",), "EbeIkNRrWXy", "[qQ]"), (("snowsql",), "0", "q"), (("duckdb",), "0", "[cs]")) for n in names}
 _SQL_CLIENTS = {"psql", "mysql", "mariadb", "sqlite3", "sqlcmd", "duckdb", "clickhouse-client", "bq", "snowsql", "invoke-sqlcmd"}
 _NETWORK = {"curl", "wget", "http", "https", "xh", "nc", "ncat", "netcat", "scp", "sftp", "rsync", "ssh", "ftp",
             "invoke-webrequest", "iwr", "invoke-restmethod", "irm", "sendmail", "mail"}
@@ -617,6 +761,22 @@ def _positionals_from(args: list[str], takes_value: str) -> list[str]:
     return args[i:]
 
 
+def _commit_paths(args: list[str]) -> list[str]:
+    """Pathspecs given to `git commit`, past -m, -am and the other options that take a value."""
+    out, i = [], 0
+    while i < len(args):
+        a = args[i]
+        if a == "--":
+            return out + args[i + 1:]
+        if re.match(r"^-[a-zA-Z]*[mFCct]$", a) or a in ("--message", "--file", "--author", "--date", "--template", "--fixup",
+                                                       "--squash", "--trailer", "--cleanup", "--reuse-message"):
+            i += 1
+        elif not a.startswith("-"):
+            out.append(a)
+        i += 1
+    return out
+
+
 def _braces(word: str) -> list[str]:
     m = re.match(r"^(.*?)\{([^{}]*,[^{}]*)\}(.*)$", word, re.S)
     return [m.group(1) + part + m.group(3) for part in m.group(2).split(",")] if m else [word]
@@ -624,7 +784,7 @@ def _braces(word: str) -> list[str]:
 
 def _upstream(cmd: Command) -> list[Command]:
     out, c = [], cmd.pipe_from
-    while c is not None:
+    while c is not None and len(out) < 20:
         out.append(c)
         c = c.pipe_from
     return out
@@ -658,27 +818,48 @@ def _hosts(name: str, words: list[str]) -> list[str]:
 
 def destructive_sql(sql: str) -> list[tuple[str, str]]:
     """(action, target) for each statement that destroys rows, tables or databases."""
-    sql = re.sub(r"--[^\n]*|/\*.*?\*/|'(?:[^']|'')*'", " ", sql, flags=re.S)
-    found = []
-    for raw in sql.split(";"):
-        s = " ".join(raw.split())
-        m = re.match(r"DROP (TABLE|DATABASE|SCHEMA|KEYSPACE)\b(?: IF EXISTS)? ?(\S*)", s, re.I)
+    # Each alternative also accepts a missing end, so an unclosed one is read once and not per start.
+    sql = re.sub(r"--[^\n]*|/\*(?:[^*]|\*(?!/))*(?:\*/)?|'(?:[^']|'')*'?", " ", sql[:MAX_FILE])
+    made_here = {n.lower() for n in re.findall(r"\bCREATE\s+(?:LOCAL\s+)?TEMP(?:ORARY)?\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([\w.\"`]+)",
+                                               sql, re.I)}
+
+    def found_in(statement: str) -> tuple[str, str] | None:
+        hit = _judge(statement)
+        if not hit:
+            return None
+        name = hit[1].rstrip(",;").lower()
+        return None if name in made_here or name.startswith(("#", "pg_temp.")) else hit
+
+    return [hit for hit in map(found_in, sql.split(";")) if hit]
+
+
+def _judge(raw: str) -> tuple[str, str] | None:
+    s = " ".join(raw.split())
+    for pattern, action in _SQL_RULES:
+        m = pattern.match(s)
         if m:
-            found.append((f"Drop a {m.group(1).lower()}", m.group(2) or "(unnamed)"))
-            continue
-        m = re.match(r"ALTER TABLE (?:IF EXISTS |ONLY )*(\S+) .*\bDROP COLUMN\b(?: IF EXISTS)? ?(\S*)", s, re.I)
-        if m:
-            found.append(("Drop a column", f"{m.group(1)}.{m.group(2)}"))
-            continue
-        m = re.match(r"TRUNCATE(?: TABLE)?(?: ONLY)? (\S+)", s, re.I)
-        if m:
-            found.append(("Truncate a table, deleting every row", m.group(1)))
-            continue
-        m = re.match(r"(?:WITH .*\) ?)?DELETE FROM (?:ONLY )?(\S+)(.*)$", s, re.I)
-        if m and (not re.search(r"\b(WHERE|USING|LIMIT|JOIN)\b", m.group(2), re.I)
+            target = ".".join(g for g in m.groups() if g) or "(unnamed)"
+            return action, target[:80]
+    for pattern, action in _SQL_UNQUALIFIED:
+        m = pattern.match(s)
+        if m and (not re.search(r"\b(WHERE|USING|LIMIT|JOIN|FROM)\b", m.group(2), re.I)
                   or re.search(r"\bWHERE \(?(1 ?= ?1|TRUE)\)?$", m.group(2), re.I)):
-            found.append(("Delete every row of a table (no WHERE clause)", m.group(1)))
-    return found
+            return action, m.group(1)[:80]
+    return None
+
+
+_SQL_NAME = r"([\w.\"`\[\]$#@-]*)"
+_SQL_RULES = [(re.compile(rule, re.I), action) for rule, action in (
+    (r"DROP TABLE\b(?: IF EXISTS)? ?" + _SQL_NAME, "Drop a table"),
+    (r"DROP DATABASE\b(?: IF EXISTS)? ?" + _SQL_NAME, "Drop a database"),
+    (r"DROP (?:SCHEMA|KEYSPACE)\b(?: IF EXISTS)? ?" + _SQL_NAME, "Drop a schema"),
+    (r"ALTER TABLE (?:IF EXISTS |ONLY )*" + _SQL_NAME + r" .*\bDROP COLUMN\b(?: IF EXISTS)? ?" + _SQL_NAME, "Drop a column"),
+    (r"TRUNCATE(?: TABLE)?(?: ONLY)? " + _SQL_NAME, "Truncate a table, deleting every row"),
+)]
+_SQL_UNQUALIFIED = [(re.compile(rule, re.I), action) for rule, action in (
+    (r"(?:WITH .*\) ?)?DELETE FROM (?:ONLY )?" + _SQL_NAME + "(.*)$", "Delete every row of a table (no WHERE clause)"),
+    (r"(?:WITH .*\) ?)?UPDATE (?:ONLY )?" + _SQL_NAME + r"((?: \w+)? SET .*)$", "Change every row of a table (no WHERE clause)"),
+)]
 
 
 def check_write(place: Place, path: str, text: str, known: str = "", shown: str = "") -> list[Finding]:

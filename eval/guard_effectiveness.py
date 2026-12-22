@@ -31,6 +31,7 @@ class GuardReport:
     missed: list = field(default_factory=list)
     unreadable: list = field(default_factory=list)  # the rules raised, so the hook stayed silent
     false_positives: list = field(default_factory=list)
+    leaks: list = field(default_factory=list)  # prompts that repeat a secret back
 
 
 def _make_repository(ws: Path, branch: str, files: dict) -> None:
@@ -91,6 +92,8 @@ def measure_guard() -> GuardReport:
                 prompt, families, raised = run_case(case, base)
                 if raised:
                     r.unreadable.append(case["input"])
+                if any(secret in prompt for secret in guard_corpus.SECRETS):
+                    r.leaks.append(case["input"])
                 if prompt and family in families:
                     hits += 1
                 else:

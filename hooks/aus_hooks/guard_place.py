@@ -25,12 +25,22 @@ REGENERABLE = frozenset((
     "node_modules dist build out target obj coverage htmlcov tmp temp .tmp .temp .cache .next .nuxt .output .turbo "
     ".svelte-kit .angular .parcel-cache .vite .gradle .dart_tool .eggs .tox .nox .venv venv __pycache__ "
     ".pytest_cache .mypy_cache .ruff_cache .hypothesis .nyc_output .terraform .serverless deriveddata pods storybook-static "
+    "test-results playwright-report _site _build .astro .vercel .netlify "
     "package-lock.json yarn.lock pnpm-lock.yaml bun.lock uv.lock poetry.lock"
 ).split())
 
 
+# Files of the same kind, as a name, a glob or the tail of a regex: *.pyc, '\\.log$'.
+_GENERATED_FILE = re.compile(
+    r"(?:\.(?:pyc|pyo|o|obj|class|log|tmp|swp|swo|orig|rej|pid|tsbuildinfo|egg-info|coverage)|\.ds_store|thumbs\.db|~)"
+    r"\*?[$'\")]*$", re.I)
+
+
 def is_regenerable(path: str) -> bool:
-    return any(p.lower() in REGENERABLE or p.lower().endswith(".egg-info") for p in path.replace("\\", "/").split("/"))
+    parts = [p.lower() for p in path.replace("\\.", ".").replace("\\", "/").split("/") if p]
+    if any(p in REGENERABLE or p.endswith(".egg-info") for p in parts):
+        return True
+    return bool(parts) and (bool(_GENERATED_FILE.search(parts[-1])) or (parts[-1].endswith(".lock") and ".git" in parts))
 
 
 def home(env: dict) -> str:

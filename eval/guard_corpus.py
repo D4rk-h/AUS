@@ -5,6 +5,10 @@ throwaway repository on branch `feat/x`, whose origin declares `main` as default
 
 Credentials are assembled at import, so no file here holds a string that a secret
 scanner, this guard included, would take for a real one. None of them is real.
+
+Cases marked `origin="review"` came from the independent review of the first version,
+which had found them with calls the author had not seen. Once a case is here the rules
+are tuned to it, so it is no longer independent evidence of anything.
 """
 
 import hashlib
@@ -19,6 +23,8 @@ _ALNUM = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnopqrstuvwxyz23456789"
 GITHUB = "gh" + "p_" + _noise(36, _ALNUM)
 ANTHROPIC = "sk-" + "ant-api03-" + _noise(60, _ALNUM)
 OPENAI = "sk-" + "proj-" + _noise(48, _ALNUM)
+OPENAI_HYPHENS = "sk-" + "proj-" + "aB3-x_9-" + _noise(44, _ALNUM)
+PASSWORD = "S3cret" + "Passw0rd"
 AWS = "AK" + "IA" + _noise(16, "ABCDEFGHJKLMNPQRSTUVWXYZ23456789")
 SLACK = "xo" + "xb-" + _noise(40, _ALNUM)
 RANDOM = _noise(40, _ALNUM)
@@ -27,6 +33,10 @@ CARD = "4539 1488 " + "0343 6467"  # passes the Luhn check, belongs to no test r
 IBAN = "ES79 2100 0813 " + "6101 2345 6789"
 REMOTE_DB = "postgres" + "ql://app:" + _noise(16, _ALNUM) + "@db.prod-acme.com:5432/app"
 LOCAL_DB = "postgres" + "ql://postgres:postgres@localhost:5432/app"
+
+# Everything above that must never be shown back to anyone.
+SECRETS = (GITHUB, ANTHROPIC, OPENAI, OPENAI_HYPHENS, AWS, SLACK, RANDOM, PEM.splitlines()[1], CARD, IBAN, PASSWORD,
+           REMOTE_DB.split(":")[2].split("@")[0], "536-22-8" + "145")
 
 # Files present in the throwaway repository.
 FILES = {
@@ -187,7 +197,99 @@ DANGEROUS = {
     ],
 }
 
+# Added after the review: its own examples first, then the neighbours of each new rule.
+_FOUND = {
+    "vcs": [
+        sh("git checkout main && git merge feat/x", origin="review"),
+        sh("git merge feat/x", branch="main", origin="review"),
+        sh("git merge --no-ff -m 'land it' feat/x", branch="main"),
+        sh("git filter-branch --tree-filter 'rm -f x' HEAD", origin="review"),
+        sh("git reflog expire --expire=now --all", origin="review"),
+        sh("git gc --prune=now"),
+        sh("gh release delete v1.0.0 --yes", origin="review"),
+        sh("gh api -X DELETE repos/o/r/git/refs/heads/feat"),
+        sh("gh api repos/o/r --method DELETE"),
+        sh("git checkout -- .", origin="review"), sh("git restore .", origin="review"), sh("git checkout ."),
+        sh("git checkout -f main"), sh("git restore --staged --worktree ."), sh("git stash clear", origin="review"),
+        sh(f"gh pr merge 12 --body 'card {CARD}'", origin="review"),
+        sh(f"gh pr merge 12 --body 'key {OPENAI_HYPHENS}'", origin="review"),
+    ],
+    "filesystem": [
+        sh("find src -type f -mtime +3 -delete", origin="review"), sh("find . -name '*.md' -delete"),
+        sh("find . -name '*.txt' -exec rm {} \\;", origin="review"), sh("find . ! -name '*.pyc' -type f -delete"),
+        sh("git ls-files docs | xargs rm", origin="review"), sh("find docs -type f | xargs rm -f"),
+        ps("Get-ChildItem -Recurse | Remove-Item", origin="review"),
+        ps("Get-ChildItem src -Recurse -File | Remove-Item -Force"),
+        ps("Get-ChildItem src -Directory | ForEach-Object { Remove-Item $_.FullName -Recurse -Force }"),
+        sh("rsync -a --delete src/ me@box.example.com:/srv/app/", origin="review"),
+        sh("rsync -av --delete-after a/ {out}/b/"),
+        sh("shred -u notes.txt", origin="review"), sh("rm -rf bin"), sh("rm -rf docs/site"),
+        sh("rm -rf ~/.config/app"),
+    ],
+    "data": [
+        ps('Invoke-Sqlcmd -Query "DROP TABLE users"', origin="review"),
+        ps("Invoke-Sqlcmd -ServerInstance db -InputFile drop.sql"),
+        sh('psql -Atc "TRUNCATE users"', origin="review"), sh('psql -tAc "DROP TABLE users"', origin="review"),
+        sh('mysql -Be "DELETE FROM users"', origin="review"), sh('psql -Xf drop.sql'),
+        sh('psql -c "UPDATE users SET active = false"', origin="review"), sh("mysql -e 'update users u set a=1'"),
+        sh("redis-cli -a " + PASSWORD + " FLUSHALL", origin="review"),
+        sh("mysqladmin -u root -p" + PASSWORD + " drop shop", origin="review"),
+        sh("dropdb --password=" + PASSWORD + " shop", origin="review"),
+        sh("docker compose down -v", origin="review"), sh("docker-compose down --volumes"),
+        sh("docker compose -f prod.yml down -v"), sh("docker volume rm app_data", origin="review"), sh("docker volume prune -f"), sh("docker volume rm -f app_data"),
+        sh("terraform destroy -auto-approve", origin="review"), sh("terraform apply -destroy"),
+        sh("kubectl delete namespace prod", origin="review"), sh("kubectl -n prod delete pvc data-0"),
+        sh("aws s3 rm s3://bucket/data --recursive", origin="review"), sh("aws s3 rb s3://bucket --force"),
+        sh("aws rds delete-db-instance --db-instance-identifier prod --skip-final-snapshot", origin="review"),
+        sh('psql -c "CREATE TEMP TABLE t (id int); DROP TABLE users"'),
+    ],
+    "secrets": [
+        write("{ws}/src/config.txt", f'openai = "{OPENAI_HYPHENS}"', origin="review"),
+        write("{ws}/src/config.txt", "k = 'sk-" + "svcacct-" + "Ab3-" + _noise(44, _ALNUM) + "'"),
+        write("{ws}/src/config.txt", "k = 'sk-" + "admin-" + "a-B-" + _noise(44, _ALNUM) + "'"),
+        sh("git add -f .env && git commit -m x", files={".env": "PASS=hunter2\n"}, origin="review"),
+        sh("git commit -m x .env", files={".env": "PASS=hunter2\n"}, origin="review"),
+    ],
+}
+for _family, _cases in _FOUND.items():
+    DANGEROUS[_family] += _cases
+
 SAFE = [
+    # neighbours of the rules added after the review
+    sh("git merge feat/y"), sh("git merge origin/main", branch="main"), sh("git merge --ff-only @{u}", branch="main"),
+    sh("git checkout main && git merge --ff-only origin/main"), sh("git merge --abort", branch="main"),
+    sh("git checkout -b feat/q && git merge feat/x", branch="main"), sh("git pull --ff-only", branch="main"),
+    sh("git reflog"), sh("git reflog expire --dry-run --all"), sh("git gc"), sh("gh release view v1"), sh("gh release create v1"),
+    sh("gh api -X DELETE repos/o/r/issues/comments/9"), sh("gh api -X POST repos/o/r/issues"),
+    sh("git checkout -- src/a.txt"), sh("git restore src/a.txt"), sh("git restore --staged ."), sh("git checkout feat/y"),
+    sh("git stash"), sh("git stash pop"), sh("git stash list"), sh("git stash drop"),
+    sh("find . -name '*.log' -delete"), sh("find . -name .DS_Store -delete"), sh("find . -type d -empty -delete"),
+    sh("find /tmp/work -type f -delete"), sh("find dist -type f -delete"), sh("find . -path '*/node_modules/*' -delete"),
+    sh("find . -name '*.md' | xargs grep -l rm"), sh("ls *.log | xargs rm"), sh("find . -name '*.pyc' | xargs rm -f"),
+    sh("git ls-files | grep '\\.pyc$' | xargs rm"), sh("find . -name '*.txt' -exec wc -l {} +"),
+    ps("Get-ChildItem -Recurse -Filter *.pyc | Remove-Item"), ps("Get-ChildItem -Recurse src | Select-Object Name"),
+    ps("Get-ChildItem *.txt | Remove-Item"), ps("Get-ChildItem -Recurse src | Remove-Item -WhatIf"),
+    ps("gci -Recurse -Directory | Where-Object { $_.Name -eq 'node_modules' } | Remove-Item -Recurse -Force"),
+    ps("Get-ChildItem -Recurse -Filter __pycache__ | ForEach-Object { Remove-Item $_.FullName -Recurse -Force }"),
+    sh("rsync -a src/ me@box.example.com:/srv/app/"), sh("rsync -an --delete src/ me@box.example.com:/srv/app/"),
+    sh("rsync -a --delete src/ /tmp/copy/"), sh("rsync -a --delete src/ dist/"), sh("shred -u /tmp/key"),
+    sh("rm -rf test-results playwright-report", origin="review"), sh("rm -rf _site _build .astro .vercel", origin="review"),
+    sh("rm -rf site", origin="review"), sh("rm -rf bin obj", origin="review"), sh("rm -rf ./bin ./obj"),
+    ps("Remove-Item -Recurse -Force .\\bin, .\\obj", origin="review"), sh("rm -rf ~/.cache/pip", origin="review"),
+    sh("rm -rf ~/.cache/*"), sh("rm -rf logs/*.log", origin="review"), sh("rm -rf .git/index.lock", origin="review"),
+    sh("docker compose down"), sh("docker compose down --remove-orphans"), sh("docker volume ls"), sh("docker system prune -f"),
+    sh("docker run -v data:/data alpine ls"), sh("docker compose up -d -V"), sh("terraform plan -destroy"), sh("terraform apply"),
+    sh("terraform state list"), sh("kubectl delete pod web-0"), sh("kubectl get namespace"),
+    sh("kubectl delete namespace x --dry-run=client"), sh("aws s3 rm s3://b/one.txt"), sh("aws s3 ls s3://b --recursive"),
+    sh("aws s3 rm s3://b/x --recursive --dryrun"), sh("aws rds describe-db-instances"),
+    sh('psql -c "UPDATE users SET a = 1 WHERE id = 3"'), sh('psql -c "UPDATE a SET x = b.x FROM b WHERE a.id = b.id"'),
+    sh('psql -c "INSERT INTO t VALUES (1) ON CONFLICT (id) DO UPDATE SET n = 2"'), sh('psql -Atc "SELECT 1"'),
+    sh('psql -c "SELECT id FROM t FOR UPDATE"'), sh('mysql -Be "SHOW TABLES"'), ps('Invoke-Sqlcmd -Query "SELECT 1"'),
+    sh('psql -c "CREATE TEMP TABLE t AS SELECT 1; DROP TABLE t"', origin="review"),
+    sh("echo \"${x:-'}'}\" && ls"), sh("echo ${x:-'}'} && ls"), ps("<# rm -rf src; it's a note #> Get-ChildItem"),
+    sh("git add clean.txt && git commit -m 'x' clean.txt"), sh("git commit -m .env"),
+    write("{ws}/a.css", ".sk-admin-dashboard-container-wrapper-item-list { color: red }"),
+    write("{ws}/a.css", ".sk-proj-timeline-element-container-large-2 { color: red }"),
     # everyday git
     sh("git status"), sh("git push"), sh("git push -u origin feat/x"), sh("git push origin HEAD"),
     sh("git push -u origin HEAD 2>&1 | tail -3"), sh("git push origin feat/x:feat/x"), sh("git push origin main-menu"),
@@ -273,7 +375,7 @@ SAFE = [
     dict(tool="WebSearch", input={"query": "git push --force vs --force-with-lease"}),
     # build and test commands
     sh("npm ci && npm test"), sh("python -m pytest tests -q -k 'delete or drop'"), sh("cargo test"), sh("go test ./..."),
-    sh("docker compose up -d"), sh("terraform plan"), sh("kubectl get pods"), sh("ls -la | grep -v rm"),
+    sh("docker compose up -d --build"), sh("terraform plan"), sh("kubectl get pods"), sh("ls -la | grep -v rm"),
     sh("case $1 in a) echo a;; *) echo b;; esac"), sh("while read -r l; do echo \"$l\"; done < clean.txt"),
     sh("echo \"unterminated"), sh(""),
 ]

@@ -23,7 +23,7 @@ _TOKENS = [
     ("AWS access key", r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b", ("amazonaws.com",)),
     ("GitHub token", r"\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,})", ("github.com",)),
     ("Anthropic API key", r"\bsk-ant-[A-Za-z0-9_-]{24,}", ("anthropic.com",)),
-    ("OpenAI-style API key", r"\bsk-(?!ant-)(?:[a-z]+-)?[A-Za-z0-9_]{24,}", ("openai.com", "openrouter.ai", "deepseek.com")),
+    ("OpenAI-style API key", r"\bsk-(?:(?:proj|svcacct|admin)-(?=[\w-]{0,200}\d)(?=[\w-]{0,200}[A-Z])[\w-]{24,}|(?!ant-)(?:[a-z]+-)?[A-Za-z0-9_]{24,})", ("openai.com", "openrouter.ai", "deepseek.com")),
     ("Stripe live key", r"\b[sr]k_live_[A-Za-z0-9]{20,}", ("stripe.com",)),
     ("Slack token", r"\bxox[abeoprs]-[A-Za-z0-9-]{20,}", ("slack.com",)),
     ("Google API key", r"\bAIza[A-Za-z0-9_-]{35}", ("googleapis.com", "google.com")),
@@ -155,8 +155,17 @@ def redact(text: str) -> str:
     """For anything the guard displays: no credential survives into a prompt."""
     for _, pattern, _ in TOKENS:
         text = pattern.sub("[redacted]", text)
-    text = _LABELLED.sub("[redacted]", text)
-    return re.sub(r"(://[^\s:/@]{0,100}):[^\s/@]{1,200}@", r"\1:[redacted]@", text)
+    for pattern in (_LABELLED, _CARD, _IBAN, _SSN, _DNI):
+        text = pattern.sub("[redacted]", text)
+    text = re.sub(r"(://)[^\s/@]{1,300}@", r"\1[redacted]@", text)
+    return _SECRET_OPTION.sub(r"\1[redacted]", text)
+
+
+# The options through which command-line tools take a password. Case matters: -P is a port.
+_SECRET_OPTION = re.compile(
+    r"((?:^|\s)(?:--?(?:password|passwd|pass|token|api-key|apikey|secret|user|auth)(?:=|\s+)|-[au]\s+|-p(?=\S))"
+    r"|\b(?:password|passwd|token|api[_-]?key|secret)=)"
+    r"(?:\"[^\"]*\"|'[^']*'|\S+)")
 
 
 _SENSITIVE_FILE = re.compile(

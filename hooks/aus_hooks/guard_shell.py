@@ -21,6 +21,7 @@ _FORGED = re.compile("[\ue000-\ue003]")
 _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _DUP = re.compile(r"&(\d+|-)?")
 MAX_DEPTH = 20
+MAX_INPUT = 200_000  # characters; a longer command is read up to here
 
 
 class Command:
@@ -36,7 +37,7 @@ class Command:
 
 
 def parse(text: str, powershell: bool = False) -> list[Command]:
-    reader = _Reader(_FORGED.sub("", text), powershell)
+    reader = _Reader(_FORGED.sub("", text[:MAX_INPUT]), powershell)
     reader.read(0, "", 0)
     return reader.out
 
@@ -58,7 +59,7 @@ class _Reader:
         made_temp = len(inner) == 1 and inner[0].words[0] == "mktemp"
         return (MKTEMP if made_temp else SUBST), i
 
-    def dollar(self, i: int, depth: int) -> tuple[str, int]:
+    def dollar(self, i: int, depth: int, quoted: bool = False) -> tuple[str, int]:
         """self.t[i] is '$'. Returns the marker (or a literal) and the next index."""
         t = self.t
         if t.startswith("$((", i):
@@ -69,9 +70,7 @@ class _Reader:
         if t.startswith("$(", i):
             return self.nested(i + 2, ")", depth)
         if t.startswith("${", i):
-            end = t.find("}", i)
-            if end < 0:
-                raise ValueError("unterminated ${")
+            end = self.closing_brace(i + 2, quoted)
             name = t[i + 2:end]
             if name.lower().startswith("env:"):
                 name = name[4:]
@@ -90,6 +89,27 @@ class _Reader:
         if i + 1 < len(t) and t[i + 1] in "0123456789@*#?!$":
             return SUBST, i + 2
         return "$", i + 1
+
+    def closing_brace(self, i: int, quoted: bool) -> int:
+        """Index of the } that ends a ${...}, past nested braces, and past quotes outside a string."""
+        t, open_braces = self.t, 1
+        while i < len(t):
+            c = t[i]
+            if c == self.escape:
+                i += 1
+            elif c in "'\"" and not quoted:
+                end = t.find(c, i + 1)
+                if end < 0:
+                    break
+                i = end
+            elif c == "{":
+                open_braces += 1
+            elif c == "}":
+                open_braces -= 1
+                if not open_braces:
+                    return i
+            i += 1
+        raise ValueError("unterminated ${")
 
     def double_quoted(self, i: int, depth: int) -> tuple[str, int]:
         """i is just past the opening quote."""
@@ -110,7 +130,7 @@ class _Reader:
                     buf.append(c + nxt)
                 i += 2
             elif c == "$":
-                piece, i = self.dollar(i, depth)
+                piece, i = self.dollar(i, depth, quoted=True)
                 buf.append(piece)
             elif c == "`":
                 piece, i = self.nested(i + 1, "`", depth)
@@ -148,7 +168,7 @@ class _Reader:
             if (line.lstrip("\t") if strip_tabs else line) == delim:
                 return "\n".join(lines), min(i, len(self.t))
             lines.append(line)
-        raise ValueError("unterminated heredoc")
+        return "\n".join(lines), len(self.t)  # bash also ends it at the end of the input
 
     def read(self, i: int, stop: str, depth: int) -> int:  # one state machine, on purpose
         if depth > MAX_DEPTH:
@@ -159,6 +179,12 @@ class _Reader:
         pending = ""  # what the next finished word is: a redirect operator, "<<", "<<-" or "<<<"
         docs: list[tuple[Command, str, bool]] = []
         opened = 0
+
+        def put(piece: str) -> None:
+            nonlocal buf
+            if buf is None:
+                buf = []
+            buf.append(piece)
 
         def end_word() -> None:
             nonlocal buf, pending
@@ -194,29 +220,32 @@ class _Reader:
             if c == self.escape and i + 1 < len(t):
                 step = 3 if t.startswith("\r\n", i + 1) else 2
                 if t[i + 1] not in "\r\n":
-                    buf = (buf or []) + [t[i + 1]]
+                    put(t[i + 1])
                 i += step
             elif self.ps and t.startswith(("@'", '@"'), i) and t[i + 2:i + 3] in ("\n", "\r"):
                 end = t.find("\n" + t[i + 1] + "@", i)
                 if end < 0:
                     raise ValueError("unterminated here-string")
-                buf = (buf or []) + [t[i + 2:end].lstrip("\r\n")]
+                put(t[i + 2:end].lstrip("\r\n"))
                 i = end + 3
             elif c == "'":
                 piece, i = self.single_quoted(i + 1)
-                buf = (buf or []) + [piece]
+                put(piece)
             elif c == '"':
                 piece, i = self.double_quoted(i + 1, depth)
-                buf = (buf or []) + [piece]
+                put(piece)
             elif not self.ps and t.startswith("$'", i):
                 piece, i = self.single_quoted(i + 2, ansi=True)
-                buf = (buf or []) + [piece]
+                put(piece)
             elif c == "$":
                 piece, i = self.dollar(i, depth)
-                buf = (buf or []) + [piece]
+                put(piece)
             elif c == "`" and not self.ps:
                 piece, i = self.nested(i + 1, "`", depth)
-                buf = (buf or []) + [piece]
+                put(piece)
+            elif self.ps and t.startswith("<#", i):  # block comment
+                end = t.find("#>", i)
+                i = len(t) if end < 0 else end + 2
             elif c == "#" and buf is None:
                 end = t.find("\n", i)
                 i = len(t) if end < 0 else end
@@ -232,7 +261,7 @@ class _Reader:
                 i += 1
             elif c in "<>" and t[i + 1:i + 2] == "(" and not self.ps:
                 piece, i = self.nested(i + 2, ")", depth)
-                buf = (buf or []) + [piece]
+                put(piece)
             elif c in "<>" or (c == "&" and t[i + 1:i + 2] == ">"):
                 if buf is not None and "".join(buf).isdigit():
                     buf = None  # the file descriptor in `2>x`
@@ -271,11 +300,22 @@ class _Reader:
                     self.out.append(Command(")"))
                     opened -= 1
                 i += 1
-            elif self.ps and c in "{}":
+            elif self.ps and c == "{":
+                # A script block runs its own commands, fed by the same pipeline, and is
+                # still an argument of the command it belongs to.
+                first, start = len(self.out), i
+                self.out.append(Command("("))
+                i = self.read(i + 1, "}", depth + 1)
+                for inner in self.out[first + 1:]:
+                    if inner.pipe_from is None:
+                        inner.pipe_from = cmd.pipe_from
+                self.out.append(Command(")"))
+                put(t[start:i])
+            elif self.ps and c == "}":
                 end_command()
                 i += 1
             else:
-                buf = (buf or []) + [c]
+                put(c)
                 i += 1
         if stop:
             raise ValueError("unterminated substitution")

@@ -59,6 +59,50 @@ def test_the_safe_corpus_is_the_larger_one(report):
     assert report.safe > report.dangerous >= 100
 
 
+def test_no_prompt_repeats_a_secret(report):
+    assert report.leaks == []
+
+
+# Ways of passing a password or free text, and the tools each one means something to.
+_ANY = ("git ", "gh ", "glab ", "redis", "dropdb", "mysqladmin", "docker ", "terraform", "kubectl", "aws ", "npx", "psql -c",
+        "rsync", "shred")
+_CARRIERS = [("--password={}", _ANY), ("--password {}", _ANY), ("--pass {}", _ANY), ("--token {}", _ANY), ("--token={}", _ANY),
+             ("--body {}", _ANY), ("--title {}", _ANY), ("--message={}", _ANY), ("-o token={}", _ANY),
+             ("-p{}", ("mysqladmin", "dropdb")), ("-a {}", ("redis",)), ("-u root:{}", ("mysqladmin",)),
+             ("-b {}", ("gh ", "glab ")), ("-m {}", ("git merge", "glab "))]
+
+
+@pytest.mark.parametrize("carrier,tools", _CARRIERS)
+def test_no_argument_added_to_a_dangerous_command_reaches_the_prompt(project, carrier, tools):
+    """Targets are built from the verb and its object, so what else is on the line stays out."""
+    shown = 0
+    for family in ("vcs", "data", "filesystem"):
+        for case in corpus.DANGEROUS[family]:
+            command = case["input"].get("command", "")
+            if case["tool"] != "Bash" or not command.startswith(tools) or any(c in command for c in "|;&<"):
+                continue
+            for secret in (corpus.PASSWORD, corpus.CARD, corpus.OPENAI_HYPHENS):
+                line = f"{command} " + carrier.format("'" + secret + "'")
+                text = ask(project, line)
+                shown += bool(text)
+                for piece in secret.split():
+                    assert piece not in text, line
+    assert shown >= 3, "the property is empty if nothing asks"
+
+
+@pytest.mark.parametrize("text", [
+    "x -a {}", "x --password {}", "x --password={}", "x -p{}", "x -u root:{}", "x --token {}", "x --pass '{} b'", "db://u:{}@h/x"])
+def test_redaction_masks_passwords_by_position(text):
+    assert corpus.PASSWORD not in guard_secrets.redact(text.format(corpus.PASSWORD))
+
+
+def test_redaction_covers_personal_data_and_leaves_ordinary_targets_alone():
+    for value in (corpus.CARD, corpus.IBAN, "SSN 536-22-8" + "145", "DNI 45871236" + "TRWAGMYFPDXBNJZSQVHLCKE"[45871236 % 23]):
+        assert value not in guard_secrets.redact(f"x {value} y")
+    for text in ("git push origin feat/x", "src/my-project, ./docs", "db.prod.example.com", "s3://bucket/path", "42 in o/r"):
+        assert guard_secrets.redact(text) == text
+
+
 # --- the decision contract --------------------------------------------------------------------
 
 @pytest.mark.parametrize("payload", [
@@ -81,13 +125,18 @@ def test_an_internal_error_is_silence(project, monkeypatch):
 def test_the_prompt_names_action_target_undo_and_the_skill(project):
     text = ask(project, "git push --force origin feat/x")
     assert text.startswith("[AUS guard] Force-push")
-    assert "git push --force origin feat/x" in text
+    assert "git push origin feat/x" in text
     assert "Can it be undone?" in text
     assert "aus:guard" in text
 
 
 def test_the_prompt_says_when_another_repository_is_the_target(project):
     assert "(in ../other)" in ask(project, "git -C ../other push --force")
+
+
+def test_a_partial_destroy_names_only_its_target(project):
+    text = ask(project, "terraform destroy -target=module.cache")
+    assert "module.cache" in text and "everything" not in text
 
 
 def test_every_finding_answers_whether_it_can_be_undone(tmp_path):
@@ -273,6 +322,43 @@ def test_scanning_a_large_hostile_file_is_quick():
         start = time.perf_counter()
         guard_secrets.scan(unit * (300_000 // len(unit)))
         assert time.perf_counter() - start < 5, unit
+
+
+@pytest.mark.parametrize("text,kinds", [
+    (corpus.CARD, 1), (corpus.CARD[:-1] + "8", 0),  # one digit off fails the Luhn check
+    ("card " + corpus.CARD.replace(" ", ""), 1), ("order " + corpus.CARD.replace(" ", ""), 0),  # bare digits need a word for them
+    ("DNI 45871236" + "TRWAGMYFPDXBNJZSQVHLCKE"[45871236 % 23], 1),
+    ("DNI 45871236" + "TRWAGMYFPDXBNJZSQVHLCKE"[(45871236 + 1) % 23], 0),  # wrong check letter
+])
+def test_personal_data_needs_a_valid_checksum(text, kinds):
+    assert len(guard_secrets.scan(text)) == kinds
+
+
+def test_a_repository_at_home_does_not_make_home_the_workspace(tmp_path):
+    """Dotfiles in a repository at $HOME are common, and would silence every write under it."""
+    home = tmp_path / "home"
+    (home / ".git").mkdir(parents=True)
+    (home / "code").mkdir()
+    place = guard.Place({"cwd": str(home / "code")}, {"HOME": str(home), "PATH": ""})
+    assert place.repo is None
+    assert not place.in_workspace(guard.clean(str(home / ".bashrc")))
+
+
+def test_a_database_url_is_shown_by_host_only(project):
+    text = ask(project, f"migrate -database {corpus.REMOTE_DB} -path ./m up")
+    assert "db.prod-acme.com" in text
+    assert "://" not in text and "/app" not in text
+
+
+def test_long_input_is_read_quickly_and_still_judged(project):
+    """The harness waits, and lets the call through if the hook is too slow."""
+    import time
+    for command in ("rm -rf src; echo " + "a" * 400_000, "rm -rf src; " + "a|" * 90_000, "rm -rf src; " + "a > b;" * 30_000,
+                    "rm -rf src\ncat <<X\n" + "line of text\n" * 30_000 + "X\n", "psql -c \"DROP TABLE x;" + "/*" * 90_000 + "\""):
+        start = time.perf_counter()
+        text = ask(project, command)
+        assert time.perf_counter() - start < 6, command[:30]
+        assert text, command[:30]
 
 
 # --- the registered hook, end to end ---------------------------------------------------------------------------------
