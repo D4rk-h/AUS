@@ -751,7 +751,7 @@ class Shell:
 
     def outbound(self, name: str, args: list[str], cmd: Command) -> None:
         publishes = name in ("gh", "glab") and _positionals(args, "-R --repo")[:2] in _PUBLISHES
-        uploads = name in ("aws", "gsutil", "gcloud", "az") and "cp" in args[:3]
+        uploads = name in ("aws", "gsutil", "gcloud", "az") and bool({"cp", "mv", "sync"} & set(args[:3]))
         if name not in _NETWORK and not publishes and not uploads:
             return
         words = [w for w in args if not _unresolved(w)]
@@ -765,20 +765,33 @@ class Shell:
             self.add("secrets", "Send what looks like: " + ", ".join(kinds), to, _SENT_UNDO)
             return
         files = self._uploads(name, args, cmd) if not publishes else [a for a in _positionals(args)[2:]]
-        hot = [posixpath.basename(f.replace("\\", "/")) for f in files if secrets.is_sensitive_file(f)]
+        # In a header or a login, a key read from a file is being used and not given away.
+        if any(_unresolved(w) and args[i - 1:i] not in _LOGIN and not w.startswith(("-H", "-u", "--header=", "--user="))
+               for i, w in enumerate(args)):
+            files += self._read_by(cmd.subs)
+        hot = [n for n in map(secrets.sensitive_to_send, files) if n]
         ups = [c for c in _upstream(cmd) if c.words]
         if ups and _name(ups[-1].words[0]) in ("env", "printenv") and len(ups[-1].words) == 1:
             hot.append("every environment variable")
         if hot:
             self.add("secrets", "Send " + ", ".join(hot[:3]), to, _SENT_UNDO)
 
+    def _read_by(self, commands: list[Command]) -> list[str]:
+        """Files whose content these commands print."""
+        files = []
+        for c in commands:
+            files += [t for op, t in c.redirects if op == "<"] + (self._read_by(c.subs) if c.subs else [])
+            words = [w for raw in c.words for w in self.expand(raw)[:1]]
+            name = _name(words[0]) if words else ""
+            if name in _PRINTERS:
+                files += [w for w in words[1:] if not w.startswith("-")][1 if name in ("grep", "sed", "awk", "jq") else 0:]
+        return files
+
     def _uploads(self, name: str, args: list[str], cmd: Command) -> list[str]:
-        files = [t for op, t in cmd.redirects if op == "<"]
-        for c in _upstream(cmd):
-            if c.words and _name(c.words[0]) in ("cat", "base64", "gzip", "tar", "type", "get-content", "xxd"):
-                files += [w for w in c.words[1:] if not w.startswith("-")]
+        files = [t for op, t in cmd.redirects if op == "<"] + self._read_by(_upstream(cmd))
         if name in ("scp", "rsync", "sftp", "aws", "gsutil", "gcloud", "az"):
-            pos = _positionals(args, "-i -P -o -F -J -l -S -c -e --rsh --exclude --include --profile --region")
+            pos = _positionals(args, "--profile --region --exclude --include " + (
+                "-e --rsh --exclude-from --include-from --filter" if name == "rsync" else "-i -P -o -F -J -l -S -c"))
             remote = pos and (re.match(r"^(?![A-Za-z]:[\\/])[^/]+:", pos[-1]))
             return files + (pos[:-1] if remote else [])
         for i, a in enumerate(args):
@@ -810,6 +823,8 @@ _SQL_SHORT = {n: re.compile(r"^-[%s]*%s(.*)$" % (flags, last), re.S) for names, 
     (("psql",), "AtxqwWXSsnbEaelz10", "c"), (("mysql", "mariadb"), "ABbCEfGHiNnqrstvwX", "e"),
     (("sqlcmd",), "EbeIkNRrWXy", "[qQ]"), (("snowsql",), "0", "q"), (("duckdb",), "0", "[cs]")) for n in names}
 _SQL_CLIENTS = {"psql", "mysql", "mariadb", "sqlite3", "sqlcmd", "duckdb", "clickhouse-client", "bq", "snowsql", "invoke-sqlcmd"}
+_PRINTERS = {"cat", "base64", "gzip", "tar", "type", "get-content", "gc", "xxd", "head", "tail", "strings", "grep", "sed", "awk", "jq"}
+_LOGIN = (["-H"], ["--header"], ["-u"], ["--user"], ["-b"], ["--cookie"], ["-Headers"])
 _NETWORK = {"curl", "wget", "http", "https", "xh", "nc", "ncat", "netcat", "scp", "sftp", "rsync", "ssh", "ftp",
             "invoke-webrequest", "iwr", "invoke-restmethod", "irm", "sendmail", "mail"}
 _PUBLISHES = [[noun, verb] for noun in ("pr", "issue", "release", "gist", "mr", "snippet")

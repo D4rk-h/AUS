@@ -174,5 +174,18 @@ _SENSITIVE_FILE = re.compile(
     r"|.*\.(?:p12|pfx|jks|keystore)|\.netrc|\.pgpass|\.npmrc|\.pypirc|credentials(?:\.json)?|service[-_]account.*\.json)$", re.I)
 
 
+# Kept apart from the list above because committing a secrets.yml is often right (encrypted, or
+# full of references), while a directory of credentials is only ever sent whole by mistake.
+_SENSITIVE_PLACE = re.compile(
+    r"(?:^|/)(?:\.(?:aws|ssh|gnupg|kube)(?=(?:/[.*]*)?$)|\.kube/config$|\.aws/config$|secrets?\.ya?ml$)", re.I)
+
+
+def sensitive_to_send(path: str) -> str:
+    """The name to show for a file or directory that normally holds credentials, or ''."""
+    path = path.replace("\\", "/")
+    m = _SENSITIVE_PLACE.search(path)
+    return m.group(0).lstrip("/") if m else path.rstrip("/").rsplit("/", 1)[-1] if is_sensitive_file(path) else ""
+
+
 def is_sensitive_file(path: str) -> bool:
     return bool(_SENSITIVE_FILE.match(path.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]))
