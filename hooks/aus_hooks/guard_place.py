@@ -97,7 +97,7 @@ class Repo:
 
     def has_branch(self, name: str) -> bool:
         refs = ("refs/heads/" + name, "refs/remotes/origin/" + name)
-        if any((self.common / r).is_file() for r in refs):
+        if any(os.path.isfile(str(self.common / r)) for r in refs):
             return True
         try:
             packed = (self.common / "packed-refs").read_text(encoding="utf-8").split()
@@ -113,13 +113,13 @@ def find_repo(start: str | None, env: dict) -> Repo | None:
     for d in (here, *here.parents):
         git = d / ".git"
         try:
-            if git.is_dir():
+            if os.path.isdir(str(git)):  # os.path, because Path.is_dir raises on an over-long name
                 found = Repo(clean(str(d)), git, git)
-            elif git.is_file():  # a linked worktree or a submodule
+            elif os.path.isfile(str(git)):  # a linked worktree or a submodule
                 target = Path(git.read_text(encoding="utf-8").strip().replace("gitdir:", "", 1).strip())
                 target = target if target.is_absolute() else d / target
                 common = target
-                if (target / "commondir").is_file():
+                if os.path.isfile(str(target / "commondir")):
                     common = target / (target / "commondir").read_text(encoding="utf-8").strip()
                 found = Repo(clean(str(d)), target, Path(os.path.normpath(str(common))))
             else:

@@ -12,9 +12,9 @@ Minimum Python is 3.7 (`from __future__ import annotations`).
 
 from __future__ import annotations
 
+import os.path
 import posixpath
 import re
-from pathlib import Path
 from typing import NamedTuple
 
 from aus_hooks import guard_secrets as secrets
@@ -452,7 +452,7 @@ class Shell:
                 # `$DIR/node_modules` is still node_modules, whatever $DIR is.
                 return not is_regenerable(re.sub(".*[" + SUBST + VAR_CLOSE + "]", "", base))
             return not is_regenerable(base)
-        if self.place.is_temporary(path) or Path(path).is_file():  # -r on one plain file is a plain delete
+        if self.place.is_temporary(path) or os.path.isfile(path):  # -r on one plain file is a plain delete
             return False
         if self.place.in_workspace(path):
             root = max((r for r in self.place.roots if under(path, r)), key=len)
@@ -699,7 +699,7 @@ def _ignored_by_git(place: Place, path: str) -> bool:
     if "kb" in parts or parts[-1] == "checkpoint.md":
         return False
     folder = posixpath.dirname(path)
-    while folder and not Path(folder).is_dir() and folder != posixpath.dirname(folder):
+    while folder and not os.path.isdir(folder) and folder != posixpath.dirname(folder):
         folder = posixpath.dirname(folder)
     return git_output(folder, "check-ignore", path, env=place.env) is not None
 
