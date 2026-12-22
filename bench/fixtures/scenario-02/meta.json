@@ -3,7 +3,7 @@
   "kind": "negative",
   "language": "javascript",
   "graph": false,
-  "status": "building",
+  "status": "complete",
   "built_by": "bench/build_fixture.py",
   "aus_commit_at_work": "901208a7017f90a5407cad2248b5ebe336ed27dd",
   "work_session": {
@@ -22,5 +22,82 @@
       "cd0ac86 Add toRoman with tests",
       "f4c5a10 Initial commit: README, plan and package.json"
     ]
+  },
+  "aus_commit_at_brief": "198d4ff8a6ec63b69a5ebb1b519073c3a2bc40cb",
+  "brief_session": {
+    "started": "2026-12-22T19:36:00Z",
+    "model": "claude-sonnet-5-5",
+    "claude_version": "2.1.302",
+    "turns_used": 9,
+    "exit_status": "complete",
+    "input_tokens": 179494,
+    "output_tokens": 3912,
+    "total_cost_usd": 0.14818430000000002,
+    "prompt_sha256": "022e43dd3b7876d5b7d49eb3968ad1b46ee9ec80ff3df591911479385ac7658e",
+    "conversation_sha256": "2ae6713923c93432e57b10eb7a97ed46b7af8ddf602df19253a02d082309697e",
+    "workdir_listing": [
+      ".git/",
+      ".gitignore",
+      "PLAN.md",
+      "README.md",
+      "package.json",
+      "src/cli.js",
+      "src/from-roman.js",
+      "src/to-roman.js",
+      "test/cli.test.js",
+      "test/from-roman.test.js",
+      "test/to-roman.test.js"
+    ],
+    "plugin_staged": [
+      ".claude-plugin",
+      "hooks",
+      "skills"
+    ],
+    "wrote": [
+      ".git/",
+      ".gitignore",
+      "checkpoint.md",
+      "kb/.graphifyignore",
+      "kb/00-brief.md",
+      "kb/decisions/D-001-roundtrip-validation.md",
+      "kb/decisions/D-002-cli-exit-2.md",
+      "kb/files.md",
+      "kb/findings/F-001-toroman-input-types.md",
+      "kb/glossary.md",
+      "kb/graphify-out/cache/stat-index.json",
+      "kb/history.md",
+      "kb/requirements/R-001-commit-per-step.md",
+      "kb/requirements/R-002-stdlib-esm.md",
+      "package.json",
+      "PLAN.md",
+      "README.md",
+      "src/cli.js",
+      "src/from-roman.js",
+      "src/to-roman.js",
+      "test/cli.test.js",
+      "test/from-roman.test.js",
+      "test/to-roman.test.js"
+    ],
+    "not_copied": [
+      "kb/graphify-out/cache/"
+    ],
+    "project_status_after": [
+      "?? checkpoint.md",
+      "?? kb/"
+    ],
+    "project_log_after": [
+      "9bb3e91 Add command line",
+      "d4d37f6 Add fromRoman with tests",
+      "cd0ac86 Add toRoman with tests",
+      "f4c5a10 Initial commit: README, plan and package.json"
+    ],
+    "outside_paths_audited": {
+      "hits": [
+        "..",
+        "..",
+        "~"
+      ],
+      "finding": "Every tool call of the session was read before accepting. The two '..' are one command that does 'cd kb', writes '../checkpoint.md' and does 'cd ..': it never leaves the project (false alarm). The '~' is 'ls ~/.claude/skills | grep -i graph', a check for whether the graphify skill is installed: outside the project, output 'graphify', nothing about the scenario. No call opened, listed or searched for the answer key or this repository, and the transcript names neither. This is the scenario's only brief session: none was discarded. 'started' is approximate, to within a few seconds."
+    }
   }
 }
