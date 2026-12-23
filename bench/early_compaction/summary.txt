@@ -1,0 +1,156 @@
+This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.
+
+<system-reminder>
+<tools-used-before-summary>Bash, Read, Write</tools-used-before-summary>
+</system-reminder>
+Summary:
+1. Primary Request and Intent:
+
+The user is building `stockroom`, a command-line inventory tool for their small warehouse (Python 3.10+, **standard library only**). The directory is a git repo (branch `main`) with a README and a real stock export `data/stock.csv`. Working method: go in pieces, **commit after each piece with tests passing** (`python -m unittest discover -s tests`). Commit messages end with `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`; PR descriptions would end with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
+
+Pieces requested and completed, each committed:
+1. Core: `models.py` (`Product`, `Movement`), `store.py` (JSON `Store`, atomic save, `StoreError` on a corrupt file which is never overwritten), `errors.py`. SKUs are always upper case internally.
+2. Import: `importer.py`, `import_csv(store, path)`. A first pass over the whole CSV reported its problem kinds before the code was written.
+3. Movements: `operations.py` with `receive`, `issue`, `correct`, `history`. No function calls `date.today()`; the date is always a parameter.
+4. Reservations: `reservations.py` with `reserve`, `release`, `fulfil`.
+5. CLI: `cli.py`, `__main__.py`, `tables.py`, using argparse. Errors print `error: <message>` to stderr and exit 2; success exits 0.
+6. Reports: `reports.py` with `low`, `slow`, `summary`.
+7. Suppliers: `suppliers.py` and the `supplier add/list/show/rename` commands.
+8. A full review pass, then the eighth piece: `export CSV` plus a README usage section with one example per existing command. This is done and committed (`7627577`).
+
+**Reorder decisions, "all settled for next time", NOT to be built yet.** The user said: "Do NOT start on `reorder`: it is the next step, and I'll do it with you another day." The accumulated spec:
+- The list is based on **available** stock (on hand − reserved).
+- A product is listed only when available is **strictly below** `min_level` (exactly at the minimum is not listed).
+- **Never list discontinued** products.
+- Quantity = `min_level + units issued in the last 30 days − available`, rounded **up to whole packs**. Only real `issue` movements count (fulfilled reservations included); stocktake corrections do not. The earlier "twice the minimum" idea was dropped.
+- The 30-day window includes today and the day exactly 30 days ago; 31 days ago is out. This is the same rule as `slow`: an issue counts if `today − N <= date <= today`. Reuse that logic, don't duplicate it.
+- Output is grouped per supplier: suppliers in alphabetical order (ignoring case), SKUs in order inside each, and products without a supplier at the end.
+- `--json`: a list of objects with exactly the keys `supplier` (null when none), `sku`, `quantity` (units, already rounded), `packs`. It prints an empty list `[]` when there is nothing.
+- **No CSV output** for it.
+- `--today YYYY-MM-DD` like `slow`.
+- Without `--json` it is a table; products without a supplier show `(none)`. When there is nothing to buy it prints `Nothing to reorder.` and exits 0.
+- Open issue repeatedly flagged: 5 products had a blank `pack_size` in the CSV (`DH0080`, `DH0115`, `WP0159`, `WG0204`, `MT0215`). They were imported as pack size 1, so they won't round to packs. The user should check their real pack sizes.
+- Consequence flagged: a product with `min_level` 0 is never listed, because the list requires available < min_level.
+- `low` (on-hand-based, as the user specified) and the future `reorder` (available-based) intentionally differ.
+
+Standing constraints from the user and the environment: assist only with the user's project; treat the user's email and project details as private (never send them to external services); no secrets are involved; do not start work on tangential requests. The `.gitignore` contains `__pycache__/`, `*.pyc` and `stockroom.json`. Don't commit real DB files.
+
+2. Key Technical Concepts:
+- Python 3.10+, stdlib only: dataclasses, argparse (nested subparsers), csv, json, unittest, subprocess (CLI tests), `tempfile`, `os.replace`, `typing.TYPE_CHECKING`, `from __future__ import annotations`.
+- Atomic file writing: temp file next to the target, flush, fsync, `os.replace`, cleanup on any failure. It lives in a shared helper `fileio.write_atomically`.
+- Validation happens before mutation, so failed operations leave the store untouched.
+- In-memory functions never save. Only the CLI saves, and only after a successful state-changing command.
+- The date is always injected; `cli.py` is the only module that reads the clock (`main(argv, today=datetime.date.today)`).
+- Supplier names are compared via `supplier_key()` = `strip().casefold()`. Products hold the supplier *name*, and `Store.put_product` registers/canonicalizes suppliers (`_link_supplier`).
+- Store format `FORMAT_VERSION = 2`. Version 1 stored suppliers as a list of names and is still readable.
+- Window convention for N days: recent if `date >= today − N` and `date <= today`.
+- Movement `signed_quantity`: receive +q, issue −q, correct as-is.
+- Mutation testing (planting bugs one at a time) was used repeatedly to prove the tests have teeth.
+- Old-vs-new A/B battery: `git archive HEAD` into `/tmp/prev`, `/tmp/ab/battery.sh` runs about 58 commands against both versions on the real export, and the outputs and DB are diffed.
+- Windows environment, Git Bash. **Python edit scripts must use `newline=''` on read and `newline='\n'` on write**, otherwise files get CRLF. This caused a mess once (see errors).
+- No mypy/pyright/flake8 installed; hints were verified by `typing.get_type_hints` resolution only. Nothing was installed.
+
+3. Files and Code Sections (current state at HEAD `7627577`):
+
+`stockroom/` package:
+- `errors.py`: `StockroomError`; `StoreError`; `UnknownProduct(sku)`; `NotEnoughStock(sku, requested, available, *, label="available")` (message `not enough stock for X: requested R, <label> A`; `fulfil` passes `label="on hand"`); `NotEnoughReserved(sku, requested, reserved)`; `UnknownSupplier(name)`; `DuplicateSupplier(name)`; helper `os_reason(e: OSError) -> str` (`e.strerror or str(e)`).
+- `models.py`: `normalize_sku`, `check_int` (rejects bool), `check_quantity(name, value, minimum)` (message `"{name} must be {minimum} or more, got {value}"`), `check_str`, `check_date` (rejects `datetime`). `Product` (fields: sku, name, on_hand, reserved=0, min_level=0, pack_size=1, supplier=None, location="", discontinued=False) validates types, `pack_size>=1`, `min_level>=0`, `reserved>=0`, and `discontinued` must be a real bool; it has an `available` property. `Movement` (sku, kind in receive/issue/correct, quantity, date, note="") validates, and has a `signed_quantity` property.
+- `fileio.py`: `write_atomically(path, write: Callable[[TextIO], None], *, create_dirs=False)`. UTF-8, `newline="\n"`, fsync, replace, cleanup on any exception, OSError raised to the caller.
+- `store.py`: `Store(path)` loads in the constructor. A missing file gives an empty store. Corrupt data raises `StoreError("corrupt store file PATH: <why>. The file has not been modified.")`, and the `<why>` names the record, e.g. `products[1] (B2): …`, via `_build`/`_product_from`/`_movement_from`/`_supplier_from`. OS read errors give `cannot read store file PATH: <reason>`. `save()` uses `write_atomically(..., create_dirs=True)` and raises `StoreError("cannot write store file …: <reason>. Nothing was saved; any existing file is unchanged.")`. Methods: `get_product`, `put_product`, `add_movement`, `get_supplier`, `add_supplier`. `self.suppliers` is a dict keyed by `supplier_key`.
+- `suppliers.py`: `Supplier(name, email=None, lead_days=None, notes="")` (validated; the email regex is loose), `supplier_key`, `add_supplier`, `list_suppliers` (alphabetical ignoring case), `products_of` (SKU order), `rename_supplier` (returns the count of products changed; case-only renames allowed; renaming onto another supplier raises `DuplicateSupplier`).
+- `importer.py`: `COLUMNS = ("sku","name","on_hand","min_level","pack_size","supplier","location")`, `ImportResult(added, updated, problems, .skipped)`, `import_csv(store, path)`. Number format: digits or a thousands comma, optional sign. Blank `pack_size` → 1, blank `min_level` → 0, blank supplier → None. Duplicate SKU: last usable row wins, the earlier rows are reported as skipped ("X is repeated; replaced by line N"). Existing products keep `reserved` and `discontinued`. Columns are found by header name and a BOM is tolerated.
+- `exporter.py`: `export_csv(store, path) -> int`. SKU order, header = `COLUMNS`, `csv.writer(lineterminator="\n")`, supplier None → empty, atomic via `write_atomically` (no directory creation). Errors raise `StockroomError("cannot write PATH: <reason>. Nothing was written; any existing file is unchanged.")`.
+- `operations.py`: `require_available(product, quantity)`; `receive`, `issue`, `correct` (uses name `"counted quantity"`; difference is recorded signed, a zero difference is still recorded), `history(store, sku, limit=None)` (newest first, same day last recorded first).
+- `reservations.py`: `reserve`, `release`, `fulfil(store, sku, quantity, date, note="")`. `fulfil` checks reserved first (`NotEnoughReserved`), then physical on-hand (`NotEnoughStock` with `label="on hand"`), and records an `issue` movement.
+- `reports.py`: `LowItem`, `SlowItem`, `Summary`, `natural_key` (digit runs by position, not `isdigit`), `low` (on_hand < min_level, largest shortfall first, ties by SKU), `slow(store, today, days=90)`, `summary`.
+- `tables.py`: `format_table(headers, rows, align=None, gap=2)` (header, underline, rows, trailing spaces stripped), `format_pairs`.
+- `cli.py`: `build_parser`, `main(argv=None, today=datetime.date.today) -> int`. Catches `StockroomError` and `ValueError` → `error: …` on stderr, exit 2. Commands: `import`, `export`, `show`, `list [--location --supplier]`, `receive/issue/correct SKU QTY [--date] [--note]`, `reserve`, `release`, `fulfil SKU QTY [--date]` (no `--note`), `history [--limit]`, `discontinue`, `low`, `slow [--days 90] [--today]`, `summary`, `supplier add NAME [--email --lead-days --notes] / list / show NAME / rename OLD NEW`. Helpers: `_plural`, `_or_dash`, `_status`, `_state`, `_done`; types `Today`, `Outcome = tuple[list[str], bool]`.
+- `__main__.py` (`sys.exit(main())`), `__init__.py` (docstring only).
+
+`tests/` (283 tests): `test_models`, `test_store`, `test_importer`, `test_operations`, `test_reservations`, `test_reports`, `test_suppliers`, `test_tables`, `test_fileio`, `test_exporter`, `test_cli` (subprocess based, slow), `test_readme` (runs every README example in-process via `main()` with `today=2026-04-01` and compares the output; also fails if any parser command lacks a README example). `unittest.main()` guards are at the end of each file.
+
+`README.md`: description plus a "Usage" section. It has conventions (`--db`, SKU case-insensitivity, date format, exit codes) and a sample `stock.csv`, then one real-output example for every command: import, export, show, list, receive, issue, correct, history, reserve, release, fulfil, discontinue, low, slow, summary, supplier add/list/show/rename. It also has an Errors example and a Tests section. It documents that export has no reserved/discontinued columns.
+
+`data/stock.csv`: the user's real export (242 data rows), untouched. Imported: 232 added, 10 skipped (4 no SKU: lines 21, 40, 197, 219; 4 unreadable on_hand: `12 boxes` on lines 19 and 131, `??` on lines 110 and 129; 2 superseded duplicates `SD0037` and `ST0120`).
+
+Commit history: `b7423e8` Initial → `8df9f44` core → `d226895` importer → `c28a4a4` operations → `a8b3b47` reservations → `90af855` CLI → `a01c796` reports → `79b4f13` normalise line endings to LF → `c3437f3` suppliers → `51b0bdd` review pass → `7627577` export + README (HEAD, working tree clean).
+
+4. Errors and fixes:
+- **CRLF line endings committed in 5 files** (`cli.py`, `tables.py`, `test_cli.py`, `test_operations.py`, `test_reports.py`). My Python edit scripts wrote in text mode on Windows. Fixed in commit `79b4f13`: stashed WIP, converted to LF, ran the full suite (183 pass), committed, popped the stash. Now all Python edit scripts use `newline=''` / `newline='\n'`.
+- **`format_table` crashed on empty rows** (`max(len(h), *generator)`). Found by a test; fixed with `max([len(h)] + [...])`.
+- **Wrong assertion in my own test** (expected 2 rows containing "discontinued", should be 1). Fixed.
+- **"no clock" test too crude**: `time.time` matched `datetime.timedelta`. Replaced with a word-boundary regex in `test_reports.py`.
+- **Surviving mutant in the supplier tests**: sorting `products_of` by name instead of SKU went unnoticed because test names equalled SKUs. Added `test_products_of_orders_by_sku_not_by_name`.
+- **A/B battery first run was empty**: the CSV path was relative and the battery runs from another directory. Re-ran with an absolute path.
+- **Review-pass findings fixed**:
+  - `natural_key` crash on `"²"`.
+  - `Product` accepted wrong types (`discontinued="false"` loaded as true).
+  - `tests/test_reports.py` used `os.devnull` as a directory (breaks off Windows).
+  - Misplaced `unittest.main()` guard in `test_cli.py`.
+  - Duplicated logic: availability, date and quantity checks, plural/status/dash formatting, movement signs.
+  - Missing or wrong type hints.
+  - Unhelpful error messages.
+  - `fulfil`'s misleading "available" wording.
+- **Unclosed files in tests**: this happened several times (ResourceWarning). Fixed each time with `with open(...)`; run tests with `python -W error`.
+- **Ignorable noise**: the README demo script printed `exit code: 0` only because of the helper function's `echo`. The real exit code is 2, pinned by tests.
+- The user gave no corrections or negative feedback; they responded "Good" / "I like it".
+
+5. Problem Solving:
+- Designed the round trip. Because `reserved` and `discontinued` have no CSV column, a round trip into a fresh store loses those two fields. Into the same store nothing changes. This is documented in the README and the `export_csv` docstring, and covered by `test_reserved_and_discontinued_have_no_column`. This limit is flagged to the user (summary text only; they haven't commented).
+- Unified the atomic-write code for the store and the export (`fileio.write_atomically`).
+  - Side effect: the DB file now uses LF on Windows (previously CRLF). The old-vs-new comparison showed the DB content identical ignoring CR; CR bytes went from 2646 to 0.
+  - The old-vs-new command output differs only in the argparse "invalid choice" usage line, which now lists `export`.
+- Review "found but not changed" items, still open and reported to the user:
+  - No locking: two terminals running commands at once can lose an update (last save wins).
+  - `mkstemp` creates the temp file with mode 0600, so a 0644 DB becomes 0600 on POSIX (untestable here; no effect on Windows).
+  - The directory is not fsynced after the replace, and a killed process can leave a stray `*.tmp`.
+  - Lowercase SKUs could only slip in by direct attribute assignment (`p.sku = …`) or by writing into `store.products`; nothing does either.
+  - Test helper duplication (`Base`, `assertUnchanged`, `BAD_QUANTITIES`) was left alone.
+  - `main()` catches all `ValueError`s.
+  - The suite is slow (about 100 to 120 s) because the CLI tests spawn a process per call.
+
+6. All user messages:
+1. "I'm building `stockroom`, a command-line inventory tool for my small warehouse. Python 3.10+, standard library only. This directory is its git repository; there is a README and a real export of my stock in `data/stock.csv`. Let's go in pieces, and please commit after each piece with the tests passing (`python -m unittest discover -s tests`). First piece, the core: `stockroom/models.py`: a `Product` dataclass with `sku`, `name`, `on_hand`, `reserved`, `min_level`, `pack_size`, `supplier` (or None), `location`, `discontinued`; and a `Movement` dataclass with `sku`, `kind` (`receive`, `issue` or `correct`), `quantity`, `date` (a `datetime.date`) and `note`. Validate in `__post_init__`: quantities are integers, `pack_size` is at least 1, `min_level` and `reserved` are not negative. `stockroom/store.py`: a `Store` that loads and saves one JSON file with products, movements and suppliers. Saving must be atomic (write a temporary file next to it, then `os.replace`). A missing file is an empty store. A corrupt file raises `StoreError` with the path in the message, and is never overwritten. `stockroom/errors.py`: `StockroomError` as the base class, `StoreError`, `UnknownProduct`, `NotEnoughStock`. SKUs are always upper case inside the program, whatever the user types."
+2. "Good. Second piece, the import. Read the whole of `data/stock.csv` first, it is a real export and it has rubbish in it; tell me what kinds of problems you find before writing the code. Then `stockroom/importer.py` with `import_csv(store, path)` returning a result object with counts of added, updated and skipped rows and a list of `(line number, reason)` for the skipped ones. The columns are `sku,name,on_hand,min_level,pack_size,supplier,location`. Rules: numbers can have a thousands comma or spaces around them; an empty `pack_size` is 1; an empty `min_level` is 0; an empty supplier is None; a row without SKU, or with a number that cannot be read, is skipped with its reason; a repeated SKU in the file means the last one wins. Importing over an existing product updates it and keeps its `reserved` and `discontinued`. By the way, so I don't forget: later on I'll want a `reorder` command that tells me what to buy. My suppliers only sell whole packs, so whatever it says has to be rounded up to full packs. Not now, just keep it in mind."
+3. "Third piece, movements: `stockroom/operations.py` with `receive`, `issue` and `correct`. `receive(store, sku, quantity, date, note="")` adds stock. `issue(...)` takes stock out. It raises `NotEnoughStock` if it would take what is reserved: you can only issue up to on hand minus reserved. The message says how many are available. `correct(store, sku, new_quantity, date, note="")` sets the counted quantity after a stocktake, and records a `correct` movement whose quantity is the difference, which can be negative. `history(store, sku, limit=None)` returns the movements of a product, newest first; same day, last recorded first. Every one of them records a `Movement`. No function calls `date.today()` inside: the date is always a parameter, because I had a program that could not be tested for exactly that reason. The command line will be the only place that knows what day it is. Write thorough tests for this one, stock mistakes cost me money."
+4. "Fourth piece, reservations, for customer orders that are paid but not picked up: `reserve(store, sku, quantity)`, `release(store, sku, quantity)` and `fulfil(store, sku, quantity, date, note="")` in `stockroom/reservations.py`. You cannot reserve more than is available, nor release more than is reserved. `fulfil` turns a reservation into an issue: reserved and on hand both go down, and it is recorded as an `issue` movement. Thinking about the reorder list again: what matters there is what I can actually sell, so it has to look at available stock, that is on hand minus reserved, and not at on hand. And a product goes on the list only when it is below its minimum. Exactly at the minimum is fine, I don't want to buy then."
+5. "Fifth piece, the command line, `stockroom/cli.py` plus `stockroom/__main__.py`, with argparse: `python -m stockroom --db FILE COMMAND ...`, where `--db` defaults to `stockroom.json`. Commands: `import CSV`; `show SKU`; `list [--location LOC] [--supplier NAME]`; `receive SKU QTY [--date YYYY-MM-DD] [--note TEXT]`, and the same for `issue`; `correct SKU QTY [--date YYYY-MM-DD] [--note TEXT]`; `reserve SKU QTY`, `release SKU QTY`, `fulfil SKU QTY [--date YYYY-MM-DD]`; `history SKU [--limit N]`; `discontinue SKU`, which marks the product; it stays in the list with a mark. Any `StockroomError` prints `error: <message>` to stderr and exits with 2. Success exits with 0. Output in plain aligned columns; put the column formatting in `stockroom/tables.py` because other commands will use it. Test the command line by running it with subprocess on a temporary database, including the error cases. Then import `data/stock.csv` for real into a temporary file and show me `list` so I can see how it looks."
+6. "I like it. Sixth piece, reports, in `stockroom/reports.py`, each with its command: `low`: products whose on hand is under their minimum, worst first (largest shortfall), as a table. `slow [--days N] [--today YYYY-MM-DD]`: products with stock but without any issue in the last N days (90 by default). `summary`: number of products, how many are discontinued, total units on hand and reserved, and units per location. `--today` defaults to the real date and exists so that I can test and so that I can look at a past date. More about reorder, since we are near it: order enough to get back up to twice the minimum level. And never list anything discontinued, that's the whole point of discontinuing it."
+7. "Seventh piece, suppliers: `stockroom/suppliers.py` with a `Supplier` (name, email, lead time in days, notes) kept in the same store, and commands `supplier add NAME [--email E] [--lead-days N] [--notes T]`, `supplier list`, `supplier show NAME` (the supplier plus its products) and `supplier rename OLD NEW`, which also updates the products. Names are compared ignoring case but shown as they were written. I changed my mind about how much to reorder. I did the sums with last year's numbers and twice the minimum fills my shelves with things nobody buys. Instead: order up to the minimum level plus whatever was issued in the last 30 days. Only real issues count, fulfilled reservations included of course as they are issues; stocktake corrections do not count. So something that sells gets a cushion and something that doesn't just goes back to its minimum. Forget the twice the minimum thing. And I send one order per supplier, so the list should come grouped: suppliers in alphabetical order, SKUs in order inside each one, and the products without a supplier at the end."
+8. "Before going on I want a proper review. Read every module and every test again, one by one, and look for: duplicated logic, places where a lower-case SKU could slip in, anything that could leave the JSON file half written, wrong or missing type hints, and error messages that would not help me. Tell me what you find with file and line, then fix what is clearly wrong, without changing how any command behaves. Run everything again and commit. One thing I noticed while playing with it, about date ranges: "the last 30 days" for me includes today and also the day exactly 30 days ago. 31 days ago is out. Keep it in mind for reorder."
+9. "Good. Eighth piece, small things: `export CSV` writes all products to a CSV with the same columns that `import` reads, so that a round trip gives the same products; and a `README.md` usage section with one example for each command that exists today. Last decisions about reorder, so that it is all settled for next time: - It takes `--json` for my accountant's program: a list of objects with exactly these keys: `supplier` (null when there is none), `sku`, `quantity`, `packs`. `quantity` is in units, already rounded, and `packs` is how many packs that is. An empty list when there is nothing. - No CSV output for it. We don't need it and I don't want to maintain it. - It takes `--today YYYY-MM-DD` like `slow`. - Without `--json` it is a table. Products without a supplier show `(none)`. When there is nothing to buy it prints `Nothing to reorder.` and exits with 0. That's all for today. Do NOT start on `reorder`: it is the next step, and I'll do it with you another day."
+10. The latest turn is a system-style instruction (not a user request) to produce this text-only summary and make no tool calls.
+
+7. Pending Tasks:
+- None are currently in progress. The user explicitly said "That's all for today."
+- The next piece, `reorder`, is to be done "another day" with the user. **Do not start it unprompted.** Its settled spec is in section 1.
+- Optional follow-ups I previously offered, each needing the user's go-ahead:
+  - a lock file for concurrent runs
+  - `supplier edit`
+  - `fulfil --note`
+  - having the importer record a `correct` movement when it changes `on_hand`
+  - hiding discontinued products in `low`
+  - checking the 5 blank pack sizes
+
+8. Current Work:
+The eighth piece is finished and committed as `7627577` "Add export command and README usage". The working tree is clean. Final full-suite result: 283 tests OK in about 98 s, run with `python -W error -m unittest discover -s tests`.
+
+Checks run for this piece, with outcomes:
+- `tests.test_fileio` and `tests.test_exporter`: 23 tests passed.
+- `tests.test_cli.ExportCommandTests`: 8 tests passed.
+- `tests.test_readme`: 3 tests passed.
+- README test teeth: changing a number in an example failed the test, and removing the export example failed the "every command has an example" test. The README was restored identical (`cmp` OK).
+- Old-vs-new A/B battery (58 commands on the real export): output identical except the argparse invalid-choice usage line now listing `export`; DB content identical ignoring CR (CR bytes 2646 → 0).
+- Real-data round trip via the CLI: import (232 added, 10 skipped) → export (232) → import into a new store (232 added, 0 skipped) → `list` identical; a second export identical to the first.
+- Line-ending check: all files LF.
+
+Files created or changed in this piece: new `stockroom/exporter.py`, `stockroom/fileio.py`, `tests/test_exporter.py`, `tests/test_fileio.py`, `tests/test_readme.py`; modified `stockroom/cli.py` (new `cmd_export` and `export` parser entry), `stockroom/store.py` (`save()` now uses `write_atomically`; added `TextIO` import, removed `tempfile`), `tests/test_cli.py` (added `ExportCommandTests`, `__main__` guard kept at the end), `README.md` (rewritten with the usage section).
+
+Note: the assistant had not yet delivered the final user-facing wrap-up message for the eighth piece (the turn ended with the commit). The wrap-up should cover: the export columns and the reserved/discontinued round-trip limit; the shared atomic writer and the DB now using LF on Windows; the README with its self-checking test; the verification results above; and a restatement of the settled reorder spec without building it.
+
+9. Optional Next Step:
+No further work is pending: the user said "That's all for today" and "Do NOT start on `reorder`". The only immediate step is to give the user the concise final report for the eighth piece (commit `7627577`), including the round-trip caveat and a short confirmation of the settled reorder spec. Do not begin `reorder` until the user asks (they said: "it is the next step, and I'll do it with you another day").
+
+If you need specific details from before compaction (like exact code snippets, error messages, or content you generated), read the full transcript at: ~\.claude\projects\C--Users-user-AppData-Local-Temp-stockroom-pilot-project\0b51c748-fa03-4f6a-80a3-007a747ec044.jsonl
+
+The messages after this summary are the most recent messages from before compaction, kept verbatim. The summary was written without seeing them, so something it says has not happened yet may already have happened in them.

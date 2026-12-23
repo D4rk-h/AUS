@@ -54,14 +54,22 @@ Every call processes the whole context again. In a recorded nine-turn session th
 
 ![Context processed at each call of one session: as recorded it climbs to 278K; compacting at 120K, simulated, it stays under 130K](bench/early_compaction/plots/context-per-call.svg)
 
-![Total input tokens of the same session by compaction size: 10.0M as recorded, 5.4M at 120K, simulated](bench/early_compaction/plots/total-input.svg)
+![Input tokens of 439 real sessions by the largest context each reached: 2,164M as recorded, 539M compacting at 120K, simulated](bench/early_compaction/plots/own-sessions.svg)
 
-- **This is a simulation over recorded token counts, not a live test.** It assumes the same calls after compacting, and 20,000 tokens read again each time (0 to 40,000 in the range shown). On this session, compacting at 120,000 takes 46% fewer input tokens (40% to 53%). It does not show whether the work would have been as good.
+- **In 439 real sessions of the author, 18 that went over 400K of context used 76% of all input tokens.** Compacting at 120,000 would have taken 75% off the total, and 83% off those 18. The amounts recorded are real and the reduction is simulated. Most of these models had been set to compact only at 1M, so somebody on the default of about 400K would save less. One person's use, and only the totals are published, so others cannot check them, but anyone can run the same command on their own sessions.
+
+![Input tokens saved by session length, simulated: nothing under 120K of context, 46% at 278K](bench/early_compaction/plots/savings-by-length.svg)
+
+![Answers still available after a real compaction, of 35: 31 in the summary, 34 with recall](bench/early_compaction/plots/what-is-kept.svg)
+
+- **What is lost was measured, on one session with a real `/compact`.** Of 35 questions about the conversation, the summary still answers 31, `recall` finds 32, and one or the other 34. Everything about the next step was in the summary, so Claude Code's own compaction does most of this work and `recall` covers part of the rest. The Claude agent that works on AUS wrote the questions, 24 of them before seeing any result, and judged the summary. The files are in [`bench/early_compaction`](bench/early_compaction).
+
+- **The saving is a simulation over recorded token counts, not a live test.** It assumes the same calls after compacting, and 20,000 tokens read again each time (0 to 40,000 in the range shown). On this session, compacting at 120,000 takes 46% fewer input tokens (40% to 53%). It does not show whether the work would have been as good.
 - **Tokens are not price.** Cached tokens cost a tenth of the normal rate, so the same change is 23% in cost (8% to 32%).
 - **The saving comes from Claude Code's setting**, which works without AUS. What AUS adds is offering it and making it safer. Short sessions save nothing.
-- **`recall` found 11 of 11 facts** said only in that conversation, with questions written by the author, who knew the answers. It matches words, not meaning, so a question in other words, or in another language, can miss.
+- **`recall` matches words, not meaning**, so a question in other words, or in another language, can miss. And finding an answer is not the same as Claude thinking of looking for it, which has not been tested.
 
-Both are free to repeat, from the repository root: `python -m bench.replay`, and `python -m bench.replay --mine` for the same sums over your own sessions. The second reads only the token counters in your transcripts, and sends and saves nothing.
+Both are free to repeat, from the repository root: `python -m bench.replay`, and `python -m bench.replay --mine my-sessions.svg` for the same sums, and a plot, over your own sessions. The second reads only the token counters in your transcripts, sends nothing, and saves only the plot. [`bench/README.md`](bench/README.md) also compares other compaction sizes.
 
 ### The first benchmark in plots
 

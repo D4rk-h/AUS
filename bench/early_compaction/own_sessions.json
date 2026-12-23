@@ -1,0 +1,29 @@
+{
+ "about": "Totals of the token counters in 439 Claude Code sessions of AUS's author, 2026-12-23, published with their permission. Made with `python -m bench.replay --mine`. No text, names or projects.",
+ "rows": [
+  {
+   "name": "under 120K",
+   "sessions": 365,
+   "before": 68822343,
+   "after": 68822343
+  },
+  {
+   "name": "120K to 200K",
+   "sessions": 31,
+   "before": 50166099,
+   "after": 34649573
+  },
+  {
+   "name": "200K to 400K",
+   "sessions": 25,
+   "before": 401854087,
+   "after": 158835022
+  },
+  {
+   "name": "over 400K",
+   "sessions": 18,
+   "before": 1642767411,
+   "after": 277079680
+  }
+ ]
+}
