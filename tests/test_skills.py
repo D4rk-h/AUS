@@ -49,8 +49,13 @@ def test_parse_frontmatter_handles_quoted_and_plain_scalars(tmp_path):
     assert parse_frontmatter(f) == {"name": "quoted", "description": "plain: text here"}
 
 
+def _pages(skill):
+    """The skill's own file and the references it opens on demand."""
+    return [skill, *sorted(skill.parent.glob("references/*.md"))]
+
+
 def _kb_body():
-    return (SKILLS_DIR / "knowledge-base" / "SKILL.md").read_text(encoding="utf-8")
+    return "\n".join(p.read_text(encoding="utf-8") for p in _pages(SKILLS_DIR / "knowledge-base" / "SKILL.md"))
 
 
 def test_knowledge_base_states_the_protocol_it_needs_to_stand_alone():
@@ -104,7 +109,7 @@ def test_language_lint_is_strong_enough_to_catch_real_violations():
 
 
 def test_no_skill_names_a_language_or_framework():
-    for path in _skill_files():
+    for path in (p for s in _skill_files() for p in _pages(s)):
         assert not _language_hits(path.read_text(encoding="utf-8")), path
 
 
@@ -120,7 +125,7 @@ def test_hook_claim_pattern_catches_what_it_should():
 
 def test_no_skill_claims_a_hook_enforces_it():
     # spec C7/section 7.6: skills must read as complete advice with no hooks running
-    for path in _skill_files():
+    for path in (p for s in _skill_files() for p in _pages(s)):
         assert not _HOOK_CLAIM.search(path.read_text(encoding="utf-8").lower()), path
 
 
@@ -194,7 +199,7 @@ def test_claude_md_block_restores_both_checkpoint_and_kb_discipline():
     body = _kb_body()
     block = body[body.index("## Checkpoint and knowledge base"):]
     block = block[:block.index("```")]
-    for needed in ("Status: IN PROGRESS", "Status: CLOSED", "every 2 min", "every 1 min",
+    for needed in ("Status: IN PROGRESS", "Status: CLOSED", "not by the clock",
                    "If `kb/` exists", "kb/00-brief.md", "graphify query"):
         assert needed in block, needed
 
@@ -254,3 +259,31 @@ def test_indented_terminator_is_not_a_terminator(tmp_path):
     f.write_text("---\nname: x\ndescription: short\n  ---\n", encoding="utf-8")
     with pytest.raises(ValueError):
         parse_frontmatter(f)
+
+
+def test_the_knowledge_base_core_stays_small_and_names_its_references():
+    """The core is carried on every later call of the session that loads it."""
+    skill = SKILLS_DIR / "knowledge-base" / "SKILL.md"
+    text = skill.read_text(encoding="utf-8")
+    assert len(text.encode("utf-8")) <= 6500
+    named = set(re.findall(r"`(references/[\w-]+\.md)`", text))
+    assert named == {p.relative_to(skill.parent).as_posix() for p in _pages(skill)[1:]}
+
+
+def test_the_checkpoint_is_not_written_on_a_timer():
+    """Each timed update was a call of its own, over the whole context, every minute or two."""
+    body = _kb_body()
+    assert "**Write when something would be lost, never by the clock.**" in body
+    assert "in the same message as the next tool call" in body
+    assert not re.search(r"every \d+ ?(min|s)\b|\b(60|120) s\b", body)
+
+
+def test_the_brief_carries_the_whole_next_step():
+    """The first benchmark's briefs said "details in checkpoint.md", and every session opened it."""
+    formats = (SKILLS_DIR / "knowledge-base" / "references" / "formats.md").read_text(encoding="utf-8")
+    brief = formats[formats.index("**`00-brief.md`**"):]
+    assert "The FULL specification of the next step" in brief
+    assert "**The next step is written out, not pointed to.**" in brief
+    assert "Current index:" not in brief
+    core = (SKILLS_DIR / "knowledge-base" / "SKILL.md").read_text(encoding="utf-8")
+    assert "**from `kb/00-brief.md` alone**" in core
