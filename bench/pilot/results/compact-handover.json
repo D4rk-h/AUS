@@ -1,0 +1,17 @@
+{
+  "name": "compact-handover",
+  "session_id": "0b51c748-fa03-4f6a-80a3-007a747ec044",
+  "status": "success",
+  "model": "claude-sonnet-5-5",
+  "claude_version": "2.1.354",
+  "input_tokens": 0,
+  "output_tokens": 0,
+  "cache_write_tokens": 0,
+  "cache_read_tokens": 0,
+  "calls": 0,
+  "first_context": 0,
+  "last_context": 0,
+  "cumulative_cost_usd": 4.0078558,
+  "cost_usd": 0.13281889999999974,
+  "suspicious_inputs": []
+}

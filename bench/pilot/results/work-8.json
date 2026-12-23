@@ -1,0 +1,17 @@
+{
+  "name": "work-8",
+  "session_id": "fdf38791-1b9e-404c-887f-6a9c5c67b8dc",
+  "status": "success",
+  "model": "claude-sonnet-5-5",
+  "claude_version": "2.1.354",
+  "input_tokens": 3565921,
+  "output_tokens": 59634,
+  "cache_write_tokens": 118623,
+  "cache_read_tokens": 3447262,
+  "calls": 17,
+  "first_context": 130686,
+  "last_context": 248020,
+  "cumulative_cost_usd": 3.2011829,
+  "cost_usd": 1.4156302,
+  "suspicious_inputs": []
+}
