@@ -10,7 +10,7 @@
    - Adding to `CLAUDE.md`:
      ```markdown
      ## Checkpoint and knowledge base
-     In every work turn follow the `knowledge-base` skill. At the start, read `checkpoint.md` (if it says Status: IN PROGRESS, reconcile first). Before the final answer, update it with the synthesised context and state and set Status: CLOSED. In long tasks, update it every 2 min once 5 min have passed in the turn, and every 1 min once 10 min have passed.
+     In every work turn follow the `knowledge-base` skill. At the start, read `checkpoint.md` (if it says Status: IN PROGRESS, reconcile first). Before the final answer, update it with the synthesised context and state and set Status: CLOSED. During long tasks, update it when a decision, a finding or a finished piece would otherwise be lost, not by the clock.
      If `kb/` exists: at session start, after compaction or /clear, do NOT reread the chat or transcripts. Read `kb/00-brief.md`, run `graphify query`, and open only the notes it returns. When closing each work turn, also sync `kb/` with `checkpoint.md` and update the graph.
      ```
    - Blocking transcript reads in `.claude/settings.json`: `{"permissions": {"deny": ["Read(~/.claude/projects/**)"]}}` (it does not cover reads through the shell).
@@ -26,7 +26,7 @@ If the checkpoint is replaced by a different task, **do not delete** the old bas
 - **Nothing forces compliance.** This is a protocol, not a mechanism: you can forget it, especially in very long tasks, and the optional graphify hook only nudges toward the graph before Glob/Grep. A pre-read redirect, graphify's or AUS's, covers one read per session and nothing after it. The `deny` rule does not cover shell reads. Once compaction dilutes this skill, the `CLAUDE.md` block in step 5 above is what brings back both the checkpoint discipline and the knowledge-base clause, so offer it even when you keep only `checkpoint.md` and no `kb/` (without editing anything unasked).
 - **Synthesis quality depends on you.** The cold-start test and checking against the repository are the defence against vague or outdated summaries.
 - **Interruptions**: when the user presses Esc you get no chance to write. This is mitigated by the plan saved at the start and detected at the next turn through `Status: IN PROGRESS`.
-- **The cadence is approximate**: you can only look at the clock between tool calls, and a long tool call delays the next check.
+- **What was not written down is lost.** There is no timed save: if a session dies between two updates, the next one has the plan from the start of the turn and the state of the repository.
 - **The document graph costs tokens to build** (graphify extracts the markdown with the model). It pays off because only changed notes are re-extracted and every start stops rereading the chat. Atomic notes and few edits per turn keep that cost low.
 - **graphify's commands** (flags, location of `graphify-out/`) come from its public documentation and may change between versions: when in doubt, `graphify --help` wins.
 - **Quality depends on the notes.** A vague note makes a vague query result.

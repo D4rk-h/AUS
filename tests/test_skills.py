@@ -199,7 +199,7 @@ def test_claude_md_block_restores_both_checkpoint_and_kb_discipline():
     body = _kb_body()
     block = body[body.index("## Checkpoint and knowledge base"):]
     block = block[:block.index("```")]
-    for needed in ("Status: IN PROGRESS", "Status: CLOSED", "every 2 min", "every 1 min",
+    for needed in ("Status: IN PROGRESS", "Status: CLOSED", "not by the clock",
                    "If `kb/` exists", "kb/00-brief.md", "graphify query"):
         assert needed in block, needed
 
@@ -268,6 +268,14 @@ def test_the_knowledge_base_core_stays_small_and_names_its_references():
     assert len(text.encode("utf-8")) <= 6500
     named = set(re.findall(r"`(references/[\w-]+\.md)`", text))
     assert named == {p.relative_to(skill.parent).as_posix() for p in _pages(skill)[1:]}
+
+
+def test_the_checkpoint_is_not_written_on_a_timer():
+    """Each timed update was a call of its own, over the whole context, every minute or two."""
+    body = _kb_body()
+    assert "**Write when something would be lost, never by the clock.**" in body
+    assert "in the same message as the next tool call" in body
+    assert not re.search(r"every \d+ ?(min|s)\b|\b(60|120) s\b", body)
 
 
 def test_the_brief_carries_the_whole_next_step():

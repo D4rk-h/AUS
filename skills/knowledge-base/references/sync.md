@@ -1,6 +1,6 @@
 # Sync: when closing each work turn
 
-Order: **(1)** full update of `checkpoint.md` → **(2)** `Status: CLOSED` → **(3) this sync, the last thing before answering**. If something interrupts between (2) and (3), the drift is detected at the next start.
+Order: **(1)** `checkpoint.md` brought up to date → **(2)** `Status: CLOSED` → **(3) this sync, the last thing before answering**. If something interrupts between (2) and (3), the drift is detected at the next start.
 
 1. **Is there anything to sync?**
    ```bash
@@ -14,8 +14,8 @@ Order: **(1)** full update of `checkpoint.md` → **(2)** `Status: CLOSED` → *
    next decisions D     # → D-004 (D-001 if the folder is empty)
    ```
    If the sync comes after an interruption, or you do not know what changed, do a **full reconciliation**: read `checkpoint.md` once and compare it with `ls kb/*/` and with `grep -rl` by ID.
-3. **Rewrite `00-brief.md`**, add 1-3 lines to `history.md` (condense if it passes 40), and touch `files.md` / `glossary.md` only if there are new entries.
-4. **Checks** (before updating the graph):
+3. **Edit what changed in `00-brief.md`** (its next step above all; write it again only if the task changed), add 1-3 lines to `history.md` (condense if it passes 40), and touch `files.md` / `glossary.md` only if there are new entries.
+4. **Checks** (before updating the graph), all in one command:
    ```bash
    wc -l < kb/00-brief.md                                               # ≤ 60
    ls kb/*/ | grep -oE '^[RDF]-[0-9]+' | sort | uniq -d                  # duplicate IDs: nothing

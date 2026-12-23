@@ -16,7 +16,7 @@ A new session starts **from the written base alone** and spends no tokens reread
 
 If they disagree: **the real repository > `checkpoint.md` > `kb/`**.
 
-**Nothing forces you to follow this.** A **work turn** is any response in which you modify files, run commands or investigate in several steps; do it on every one. Pure conversation does not need it.
+**Nothing forces you to follow this.** A **work turn** is any response in which you modify files, run commands or investigate in several steps; do it on every one that leaves something the next session needs. Pure conversation, or a small change that is finished and committed, does not need it.
 
 Open these only when the step you are on needs them:
 
@@ -61,19 +61,17 @@ There are exactly **two exceptions**, both one-shot:
 
 ## During the turn
 
-You have no clock: append `; echo "t=$(date +%s)"` to shell commands you were going to run anyway.
+**Write when something would be lost, never by the clock.** Every extra call makes the model process the whole context again. Update `checkpoint.md` when:
 
-| Elapsed in the turn | Update when the last checkpoint is older than |
-|---|---|
-| under 5 min | not needed (only at start and end) |
-| 5 min or more | 120 s |
-| 10 min or more | 60 s |
+- the user decides, changes or rules out something;
+- you find out something that cost work, or that must not be tried again;
+- a piece of the plan is finished and the next one is long.
 
-An update here is one short edit of *Done / In progress / Pending / Next step*, any new decision or finding, and `Last checkpoint`. It does not sync `kb/`. Do not comment on it in the chat.
+It is one short edit of the lines that changed, and of `Last checkpoint`, sent **in the same message as the next tool call you were going to make anyway**. It does not sync `kb/`. Do not comment on it in the chat.
 
 ## End of the turn: BEFORE writing the final answer
 
-1. **Full update** of `checkpoint.md`: integrate what was learned or decided, update *Done / In progress / Pending / Next step*, condense what no longer matters. Never store secrets: say where they live.
+1. **Bring `checkpoint.md` up to date by editing the lines that changed**, not by writing the file again: integrate what was learned or decided, update *Done / In progress / Pending / Next step*, condense what no longer matters. Never store secrets: say where they live.
 2. Pass the **cold-start test** below.
 3. In the same edit set `Status: CLOSED`, `Last checkpoint`, and the branch/commit.
 4. If `kb/` exists, sync it: follow `references/sync.md`. It is the last thing before answering.
