@@ -1,7 +1,7 @@
 """What would an earlier compaction have saved? Replay recorded sessions; no model runs.
 
     python -m bench.replay                    print the published results and draw their plots
-    python -m bench.replay --mine [FILE.svg]  the same sums over your own sessions, and a plot of them
+    python -m bench.replay --mine [FILE]      the same sums over your own sessions; FILE.svg gets a plot, FILE.json the totals
 
 Every model call processes the whole context again, so the input tokens of a session are
 the sum of its context over its calls. The replay takes the context of each recorded call
@@ -10,7 +10,7 @@ and lowers it, from the first call after the window is reached, by what a compac
 It is a SIMULATION. It assumes that the session would have made the same calls afterwards,
 and it cannot see whether the work would have been as good. What Claude reads again after
 compacting is unknown, so every figure is given for a range of it (REREAD).
-`--mine` reads only the token counters of your transcripts. It sends nothing, and saves only the plot.
+`--mine` reads only the token counters of your transcripts. It sends nothing, and saves only FILE.
 
 What a compaction loses is MEASURED, not simulated: 35 questions about the recorded
 conversation against the summary that the real /compact wrote and
@@ -30,6 +30,7 @@ from bench.plots import _BG, _EMPTY, _GRID, _INK, _MUTED, _W, _svg, _text  # noq
 HERE = Path(__file__).resolve().parent / "early_compaction"
 WINDOWS = (100_000, 120_000, 150_000, 200_000)
 RECOMMENDED = 120_000
+DEFAULT = 400_000                   # about where models with a 1M window compact if nobody changes it
 REREAD = (0, 20_000, 40_000)        # tokens read again after each compaction: none, some, a lot
 # Prices relative to one uncached input token (Anthropic's published ratios).
 READ, WRITE, OUTPUT = 0.1, 1.25, 5.0
@@ -86,7 +87,7 @@ def table(sessions: list[list[int]], c: Compaction) -> list[dict]:
 
 def render(rows: list[dict]) -> str:
     base = rows[0]["tokens"][0]
-    lines = ["| compacts at | compactions | input tokens | change | change in cost |", "|---|---|---|---|---|",
+    lines = ["| compacts at | compactions | input tokens | change | change in input cost |", "|---|---|---|---|---|",
              f"| as recorded | 0 | {base:,} | | |"]
     for r in rows[1:]:
         pct = [100 * t / base - 100 for t in r["tokens"]]
@@ -226,41 +227,51 @@ def _kept_plot(k: dict, contexts: list[int], c: Compaction) -> str:
 BUCKETS = ((0, 120_000, "under 120K"), (120_000, 200_000, "120K to 200K"), (200_000, 400_000, "200K to 400K"), (400_000, 10**9, "over 400K"))
 
 
-def buckets(sessions: list[list[int]], c: Compaction) -> list[dict]:
-    out = []
+def totals(sessions: list[list[int]], c: Compaction) -> dict:
+    """Counts only: what these sessions take at Claude Code's default window, and at AUS's."""
+    rows = []
     for low, high, name in BUCKETS:
         group = [s for s in sessions if low <= max(s) < high]
-        out.append({"name": name, "sessions": len(group), "before": sum(map(sum, group)),
-                    "after": sum(replay(s, RECOMMENDED, REREAD[1], c).tokens for s in group)})
-    return out
+        at = lambda w: sum(replay(s, w, REREAD[1], c).tokens for s in group)
+        rows.append({"name": name, "sessions": len(group), "recorded": sum(map(sum, group)), "default": at(DEFAULT), "aus": at(RECOMMENDED)})
+    def saved(group: list[list[int]], what: str) -> list[float]:
+        both = lambda w, r: sum(getattr(replay(s, w, r, c), what) for s in group)
+        return [round(1 - both(RECOMMENDED, r) / both(DEFAULT, r), 4) for r in REREAD]
+    big = sorted(sessions, key=sum, reverse=True)
+    return {"rows": rows, "saved_tokens": saved(sessions, "tokens"), "saved_input_cost": saved(sessions, "cost"),
+            "largest_5_share": round(sum(map(sum, big[:5])) / sum(map(sum, big)), 4),
+            "saved_tokens_without_largest_5": saved(big[5:], "tokens") if big[5:] else None}
 
 
-def _mine_plot(rows: list[dict]) -> str:
-    left, right, end = 180, 590, max(r["before"] for r in rows) or 1
+def _mine_plot(t: dict) -> str:
+    rows = t["rows"]
+    left, right, end = 180, 590, max(r["default"] for r in rows) or 1
     w = lambda v: (right - left) * v / end
     show = lambda v: f"{v / 1e6:,.0f}M" if v >= 1e7 else f"{v / 1e6:.1f}M"
-    before, after = sum(r["before"] for r in rows), sum(r["after"] for r in rows)
-    body = [_text(24, 56, f"Input tokens of {sum(r['sessions'] for r in rows)} recorded sessions, by the largest context each one reached.", fill=_MUTED)]
-    for i, (color, label) in enumerate(((_BEFORE, "as recorded"), (_AFTER, "compacting at 120K, simulated"))):
-        body += [f'<rect x="{24 + 120 * i}" y="72" width="12" height="12" rx="2" fill="{color}"/>', _text(42 + 120 * i, 82, label, 12)]
+    default, aus = sum(r["default"] for r in rows), sum(r["aus"] for r in rows)
+    body = [_text(24, 56, f"Input tokens of {sum(r['sessions'] for r in rows)} real sessions, by the largest context each one reached.", fill=_MUTED)]
+    for x, color, label in ((24, _BEFORE, "Claude Code's default, about 400K"), (264, _AFTER, "compacting at 120K")):
+        body += [f'<rect x="{x}" y="72" width="12" height="12" rx="2" fill="{color}"/>', _text(x + 18, 82, label, 12)]
     for i, r in enumerate(rows):
         y = 104 + 62 * i
         body += [_text(left - 14, y + 17, r["name"], anchor="end", weight=600), _text(left - 14, y + 34, f"{r['sessions']} sessions", 12, _MUTED, "end")]
-        for j, (v, color) in enumerate(((r["before"], _BEFORE), (r["after"], _AFTER))):
+        for j, (v, color) in enumerate(((r["default"], _BEFORE), (r["aus"], _AFTER))):
             body += [f'<rect x="{left}" y="{y + 21 * j}" width="{max(w(v), 1):.1f}" height="19" rx="3" fill="{color}"/>', _text(left + w(v) + 8, y + 21 * j + 14, show(v), 12)]
-        change = 100 * r["after"] / r["before"] - 100 if r["before"] else 0
+        change = 100 * r["aus"] / r["default"] - 100 if r["default"] else 0
         body.append(_text(_W - 24, y + 26, f"{change:+.0f}%" if round(change) else "no change", 14, weight=600, anchor="end"))
     y = 104 + 62 * len(rows) + 22
-    for i, note in enumerate((f"All together: {show(before)} to {show(after)}, {100 * after / before - 100:+.0f}%. Blue is SIMULATED: the same calls, and 20,000 tokens read again",
-                              "after each compaction. Tokens are not price: cached tokens cost a tenth, so money falls less.")):
+    low, high = 100 * min(t["saved_input_cost"]), 100 * max(t["saved_input_cost"])
+    for i, note in enumerate((f"All together: {show(default)} to {show(aus)}, {100 * aus / default - 100:+.0f}%. Input cost falls less, {low:.0f}% to {high:.0f}%, because cached tokens are cheap.",
+                              "SIMULATED from recorded token counts: the same calls, and 20,000 tokens read again after each compaction.",
+                              f"The 5 largest sessions hold {t['largest_5_share']:.0%} of the recorded tokens.")):
         body.append(_text(24, y + 18 * i, note, 12, _MUTED))
-    return _svg("Where the tokens of real sessions go", "; ".join(f"{r['name']}: {r['before']:,} to {r['after']:,}" for r in rows) + ".", y + 32, body)
+    return _svg("Compacting at 120K against the default", "; ".join(f"{r['name']}: {r['default']:,} to {r['aus']:,}" for r in rows) + ".", y + 50, body)
 
 
 def draw() -> dict[str, str]:
     contexts, c = load()
     ends = json.loads((HERE / "session.json").read_text(encoding="utf-8"))["turn_ends"]
-    own = json.loads((HERE / "own_sessions.json").read_text(encoding="utf-8"))["rows"]
+    own = json.loads((HERE / "own_sessions.json").read_text(encoding="utf-8"))
     return {"own-sessions.svg": _mine_plot(own), "savings-by-length.svg": _length_plot(by_length(contexts, ends, c)), "what-is-kept.svg": _kept_plot(kept(), contexts, c),
             "context-per-call.svg": _context_plot(contexts, c), "total-input.svg": _total_plot(table([contexts], c))}
 
@@ -302,9 +313,13 @@ def main(args: list[str]) -> int:
         long = [s for s in mine if max(s) > RECOMMENDED]
         print(f"{len(mine)} sessions, {len(long)} of them over {RECOMMENDED:,} tokens of context; the largest reached {max(map(max, mine)):,}.\n")
         print(render(table(mine, c)))
+        t = totals(mine, c)
+        pct = lambda v: f"{v[1]:.0%} ({min(v):.0%} to {max(v):.0%})"
+        print(f"\nAgainst the default of about {DEFAULT:,}: {pct(t['saved_tokens'])} fewer input tokens, {pct(t['saved_input_cost'])} less input cost.")
         if len(args) == 2:
-            Path(args[1]).write_bytes(_mine_plot(buckets(mine, c)).encode("utf-8"))
-            print(f"\nplot: {args[1]}")
+            text = json.dumps(t, indent=1) if args[1].endswith(".json") else _mine_plot(t)
+            Path(args[1]).write_bytes(text.encode("utf-8"))
+            print(f"\nsaved: {args[1]}")
         return 0
     if args:
         print(__doc__)

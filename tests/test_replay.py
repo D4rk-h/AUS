@@ -54,7 +54,7 @@ def test_the_results_page_states_the_replayed_figures_and_their_limits():
     pct = [round(100 - 100 * t / sum(s)) for t in row["tokens"]]
     cost = [round(100 - 100 * x) for x in row["cost"]]
     assert f"{pct[1]}% fewer input tokens ({pct[2]}% to {pct[0]}%)" in RESULTS
-    assert f"{cost[1]}% in cost ({cost[2]}% to {cost[0]}%)" in RESULTS
+    assert f"{cost[1]}% in input cost ({cost[2]}% to {cost[0]}%)" in RESULTS
     assert "**The saving is a simulation over recorded token counts, not a live test.**" in RESULTS
 
 
@@ -91,12 +91,19 @@ def test_the_results_page_states_what_was_kept():
 
 
 def test_the_results_page_states_the_totals_of_the_real_sessions():
-    rows = json.loads((replay.HERE / "own_sessions.json").read_text(encoding="utf-8"))["rows"]
-    assert set(rows[0]) == {"name", "sessions", "before", "after"}, "totals only"
-    before, after, big = sum(r["before"] for r in rows), sum(r["after"] for r in rows), rows[-1]
-    assert f"In {sum(r['sessions'] for r in rows)} real sessions of the author, {big['sessions']} that went over 400K" in RESULTS
-    assert f"used {100 * big['before'] / before:.0f}% of all input tokens" in RESULTS
-    assert f"taken {100 - 100 * after / before:.0f}% off the total, and {100 - 100 * big['after'] / big['before']:.0f}% off those {big['sessions']}" in RESULTS
+    t = json.loads((replay.HERE / "own_sessions.json").read_text(encoding="utf-8"))
+    rows, n = t["rows"], sum(r["sessions"] for r in t["rows"])
+    assert set(t) == {"about", "rows", "saved_tokens", "saved_input_cost", "largest_5_share", "saved_tokens_without_largest_5"}
+    assert set(rows[0]) == {"name", "sessions", "recorded", "default", "aus"}, "totals only"
+    recorded, default, aus = (sum(r[k] for r in rows) for k in ("recorded", "default", "aus"))
+    assert round(1 - aus / default, 4) == t["saved_tokens"][1]
+    pct = lambda v: f"({min(v):.0%} to {max(v):.0%})"
+    assert f"Over {n} real sessions" in RESULTS
+    assert f"{t['saved_tokens'][1]:.0%} fewer input tokens {pct(t['saved_tokens'])} than Claude Code's default" in RESULTS
+    assert f"{t['saved_input_cost'][1]:.0%} less input cost {pct(t['saved_input_cost'])}" in RESULTS
+    assert f"{rows[0]['sessions']} of the {n} never reached 120,000" in RESULTS and f"the {n - rows[0]['sessions']} longer ones" in RESULTS
+    assert f"The 5 largest hold {t['largest_5_share']:.0%} of the recorded tokens. Without them the saving is {t['saved_tokens_without_largest_5'][1]:.0%}" in RESULTS
+    assert f"Against that the saving is {1 - aus / recorded:.0%}" in RESULTS
 
 
 def test_a_session_under_the_window_is_drawn_as_saving_nothing():
@@ -109,8 +116,11 @@ def test_a_session_under_the_window_is_drawn_as_saving_nothing():
 
 
 def test_own_sessions_are_grouped_by_the_largest_context_they_reached():
-    rows = replay.buckets([[50_000, 60_000], [100_000, 150_000, 160_000], [390_000, 500_000, 510_000]], replay.load()[1])
+    t = replay.totals([[50_000, 60_000], [100_000, 150_000] + [160_000] * 9, [390_000, 500_000] + [510_000] * 9], replay.load()[1])
+    rows = t["rows"]
     assert [r["sessions"] for r in rows] == [1, 1, 0, 1]
-    assert rows[0]["before"] == rows[0]["after"] and rows[3]["after"] < rows[3]["before"]
-    svg = replay._mine_plot(rows)
-    assert "3 recorded sessions" in svg and "SIMULATED" in svg
+    assert rows[0]["recorded"] == rows[0]["default"] == rows[0]["aus"], "a short session is never changed"
+    assert rows[1]["recorded"] == rows[1]["default"] > rows[1]["aus"], "the default does not touch a session under it"
+    assert rows[3]["recorded"] > rows[3]["default"] > rows[3]["aus"], "the default gets the credit for what it saves itself"
+    svg = replay._mine_plot(t)
+    assert "3 real sessions" in svg and "SIMULATED" in svg
