@@ -13,3 +13,5 @@ scripts/run-evals text eol=lf
 # Benchmark fixtures are stored byte for byte: the kb/ ships exactly as the
 # protocol wrote it, so no end-of-line conversion on commit or checkout.
 bench/fixtures/** -text
+# Compared byte for byte with what `python -m bench plots` draws.
+bench/results/plots/*.svg text eol=lf

@@ -13,6 +13,12 @@ too lenient with the Baseline on one scenario, and that most of AUS's extra whol
 there came from a shell fault on the test machine. All of it is in
 [`results/2026-12-22-first-run.md`](results/2026-12-22-first-run.md).
 
+![Runs that did the right thing, per arm: the official grade, and a later check that was not pre-registered](results/plots/correct.svg)
+
+![Input tokens until the first edit, one dot per run: AUS used slightly more than the Baseline on both scenarios](results/plots/tokens-first-edit.svg)
+
+![Input tokens over the whole run, one dot per run: AUS used more than the Baseline on py-textstats, and about the same on scenario-02](results/plots/tokens-whole-run.svg)
+
 Design: [`docs/specs/2026-12-10-benchmark-design.md`](../docs/specs/2026-12-10-benchmark-design.md).
 What was fixed before any run: [`preregistration.md`](preregistration.md).
 
