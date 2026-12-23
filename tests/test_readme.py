@@ -233,7 +233,7 @@ def test_readme_settles_the_graphify_hook_overlap():
     assert "AUS's hook supersedes graphify's" in t
     assert "remove the `PreToolUse` entry from AUS's `hooks/hooks.json` first" in t
     # The same decision has to be in the skill, which is where the setup step is.
-    skill = (REPO_ROOT / "skills" / "knowledge-base" / "SKILL.md").read_text(encoding="utf-8")
+    skill = (REPO_ROOT / "skills" / "knowledge-base" / "references" / "setup.md").read_text(encoding="utf-8")
     assert "**Do not also run `graphify claude install`.**" in skill
 
 

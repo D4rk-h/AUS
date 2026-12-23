@@ -56,10 +56,17 @@ LC_ALL=C
 #
 # The `|| [ -n "$line" ]` keeps a final line that has no trailing newline.
 # read -r keeps backslashes and CRs intact.
+#
+# The brief opens with YAML front matter (checksum, dates, graph path) that only the
+# sync reads. It is dropped here: injected text is paid for on every call of the
+# session. When the closing `---` appears within the first MAX_META lines, everything
+# up to it is forgotten and the caps start again. Without one, nothing is dropped.
+MAX_META=15
 text=""
 kept=0
 bytes=0
 clipped=""
+meta=""
 while :; do
   # Both caps are checked BEFORE the read, so each has to look ahead one byte to
   # tell "the budget ran out mid-brief" from "the brief ended exactly here". A
@@ -107,6 +114,18 @@ while :; do
       line="${line}${cont}"  # a whole character, or no sequence at all: keep it
     fi
     clipped="bytes"
+  fi
+  mark="${line%$'\r'}"
+  if [ "$mark" = "---" ]; then
+    if [ -z "$meta" ] && [ "$kept" -eq 0 ]; then
+      meta="open"
+    elif [ "$meta" = "open" ] && [ "$kept" -lt "$MAX_META" ]; then
+      meta="closed"
+      text=""
+      kept=0
+      bytes=0
+      continue
+    fi
   fi
   if [ "$kept" -eq 0 ]; then
     text="$line"
