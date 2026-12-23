@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Find a passage of the conversation that compaction dropped.
+# Usage: recall [--session ID | --project] "what you are looking for"
+case "$0" in
+  */*|*\\*) DIR="${0%[/\\]*}" ;;
+  *) DIR="." ;;
+esac
+. "${DIR}/../hooks/resolve-python"
+PY="$(aus_resolve_python)" || { echo "recall: no python interpreter on PATH" >&2; exit 1; }
+exec "$PY" -I "${DIR}/../hooks/aus_hooks/recall.py" "$@"

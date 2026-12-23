@@ -14,6 +14,7 @@ Do these in order. **Edit nothing the user has not agreed to in this conversatio
 5. **`permissions.deny`.** Offer these for `.claude/settings.json`, as separate choices, merging with whatever is there and never replacing it:
    - `"Read(~/.claude/projects/**)"` keeps transcripts from being reread. It does not cover reads through the shell.
    - `"Bash(git push --force *)"` refuses a force-push outright, for a user who wants a refusal instead of the guard's question. It matches commands that begin exactly like that, and not `git push -f` or `git push origin x --force`.
-6. **The guard.** Say what is true: it asks before the actions listed in the `aus:guard` skill, it is a tripwire and not a sandbox, it arms itself in a repository the first time it catches something there, and it cannot be relied on in `bypassPermissions` mode. There is nothing to configure.
+6. **Compacting earlier.** Offer `"autoCompactWindow": 120000`, as given in step 5 of that same file, for this project's `.claude/settings.json` or for the user's own. Say what it trades: far fewer tokens in long sessions, and some files read again after each compaction. If the key is already there, show its value and leave it unless the user wants it changed.
+7. **The guard.** Say what is true: it asks before the actions listed in the `aus:guard` skill, it is a tripwire and not a sandbox, it arms itself in a repository the first time it catches something there, and it cannot be relied on in `bypassPermissions` mode. There is nothing to configure.
 
 Finish with a short list: done, already there, declined. Suggest `/aus-eval` to see the numbers.

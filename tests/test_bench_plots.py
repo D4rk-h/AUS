@@ -78,4 +78,5 @@ def test_the_later_check_comes_from_the_document():
 @pytest.mark.parametrize("page", [REPO_ROOT / "README.md", BENCH_README, RESULT_FILE], ids=lambda p: p.name)
 def test_each_page_shows_every_plot(page, drawn):
     links = re.findall(r"!\[[^\]]+\]\(([^)]+\.svg)\)", page.read_text(encoding="utf-8"))
-    assert {(page.parent / x).resolve() for x in links} == {(PLOTS / n).resolve() for n in drawn}
+    shown = {(page.parent / x).resolve() for x in links}
+    assert {p for p in shown if p.parent == PLOTS.resolve()} == {(PLOTS / n).resolve() for n in drawn}

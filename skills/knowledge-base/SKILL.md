@@ -28,7 +28,7 @@ Open these only when the step you are on needs them:
 
 ## Golden rule: never the chat
 
-Unless the user explicitly asks, it is **forbidden** to reread or summarise the history to "catch up", to open transcripts (`~/.claude/projects/**/*.jsonl`, chat exports), or to ask the user to paste the context again.
+Unless the user explicitly asks, do **not** reread or summarise the history to "catch up", open transcripts (`~/.claude/projects/**/*.jsonl`, chat exports), or ask the user to paste the context again.
 
 If you lack information, climb this escalation ladder and **stop as soon as you have it**:
 
@@ -36,7 +36,8 @@ If you lack information, climb this escalation ladder and **stop as soon as you 
 2. `graphify query`
 3. the specific note
 4. a specific section of `checkpoint.md`
-5. **one** precise question to the user. Never the chat.
+5. `bash "${CLAUDE_PLUGIN_ROOT}/scripts/recall" --session ${CLAUDE_SESSION_ID} "<what you need>"`: prints only the matching passages of what was said before a compaction (`--project` instead of `--session <id>`: of earlier sessions here)
+6. **one** precise question to the user. Never the chat.
 
 There are exactly **two exceptions**, both one-shot:
 

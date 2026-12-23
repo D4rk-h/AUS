@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 398" width="760" height="398" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<title id="t">What compacting earlier would have saved</title>
+<desc id="d">As recorded: 10,036,600; At 100K: 4,933,152; At 120K (AUS): 5,423,106; At 150K: 7,104,354; At 200K: 6,464,437.</desc>
+<rect width="760" height="398" rx="6" fill="#ffffff"/>
+<text x="24" y="34" font-size="18" fill="#191919" text-anchor="start" font-weight="600">What compacting earlier would have saved</text>
+<text x="24" y="56" font-size="13" fill="#666666" text-anchor="start" font-weight="400">Total input tokens of the same session, by the size at which it compacts. Lower is better.</text>
+<line x1="180.0" x2="180.0" y1="78" y2="314" stroke="#e3e3e3"/>
+<text x="180" y="332" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<line x1="285.0" x2="285.0" y1="78" y2="314" stroke="#e3e3e3"/>
+<text x="285" y="332" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">3M</text>
+<line x1="390.0" x2="390.0" y1="78" y2="314" stroke="#e3e3e3"/>
+<text x="390" y="332" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">6M</text>
+<line x1="495.0" x2="495.0" y1="78" y2="314" stroke="#e3e3e3"/>
+<text x="495" y="332" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">9M</text>
+<line x1="600.0" x2="600.0" y1="78" y2="314" stroke="#e3e3e3"/>
+<text x="600" y="332" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">12M</text>
+<text x="166" y="109" font-size="13" fill="#191919" text-anchor="end" font-weight="400">As recorded</text>
+<path d="M180,94 h347.3 q4,0 4,4 v14 q0,4 -4,4 h-347.3 z" fill="#f47230"/>
+<text x="736" y="109" font-size="13" fill="#191919" text-anchor="end" font-weight="600">10.0M</text>
+<text x="166" y="155" font-size="13" fill="#191919" text-anchor="end" font-weight="400">At 100K</text>
+<path d="M180,140 h168.7 q4,0 4,4 v14 q0,4 -4,4 h-168.7 z" fill="#257de0"/>
+<line x1="332.8" x2="374.7" y1="151" y2="151" stroke="#ffffff" stroke-width="4"/>
+<line x1="332.8" x2="374.7" y1="151" y2="151" stroke="#191919" stroke-width="2"/>
+<text x="736" y="155" font-size="13" fill="#191919" text-anchor="end" font-weight="600">4.9M  -51%</text>
+<text x="166" y="201" font-size="13" fill="#191919" text-anchor="end" font-weight="600">At 120K (AUS)</text>
+<path d="M180,186 h185.8 q4,0 4,4 v14 q0,4 -4,4 h-185.8 z" fill="#257de0"/>
+<line x1="345.0" x2="389.7" y1="197" y2="197" stroke="#ffffff" stroke-width="4"/>
+<line x1="345.0" x2="389.7" y1="197" y2="197" stroke="#191919" stroke-width="2"/>
+<text x="736" y="201" font-size="13" fill="#191919" text-anchor="end" font-weight="600">5.4M  -46%</text>
+<text x="166" y="247" font-size="13" fill="#191919" text-anchor="end" font-weight="400">At 150K</text>
+<path d="M180,232 h244.7 q4,0 4,4 v14 q0,4 -4,4 h-244.7 z" fill="#257de0"/>
+<line x1="411.9" x2="428.7" y1="243" y2="243" stroke="#ffffff" stroke-width="4"/>
+<line x1="411.9" x2="428.7" y1="243" y2="243" stroke="#191919" stroke-width="2"/>
+<text x="736" y="247" font-size="13" fill="#191919" text-anchor="end" font-weight="600">7.1M  -29%</text>
+<text x="166" y="293" font-size="13" fill="#191919" text-anchor="end" font-weight="400">At 200K</text>
+<path d="M180,278 h222.3 q4,0 4,4 v14 q0,4 -4,4 h-222.3 z" fill="#257de0"/>
+<line x1="390.9" x2="421.7" y1="289" y2="289" stroke="#ffffff" stroke-width="4"/>
+<line x1="390.9" x2="421.7" y1="289" y2="289" stroke="#191919" stroke-width="2"/>
+<text x="736" y="293" font-size="13" fill="#191919" text-anchor="end" font-weight="600">6.5M  -36%</text>
+<text x="24" y="364" font-size="12" fill="#666666" text-anchor="start" font-weight="400">SIMULATED, except the first bar. One session. Each bar assumes 20,000 tokens read again after each compaction;</text>
+<text x="24" y="382" font-size="12" fill="#666666" text-anchor="start" font-weight="400">the black line runs from none to 40,000. Tokens are not price: cached tokens cost a tenth, so money falls less.</text>
+</svg>
