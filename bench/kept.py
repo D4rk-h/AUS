@@ -14,7 +14,6 @@ the tool calls.
   never matter again, so this is a floor and not a grade.
 - REALISTIC test: only the facts that the user or Claude used again after the compaction. Is it
   in the summary? Does `recall` print it, asked with the later passage with the fact hidden?
-  `recall` searches written text only, so a fact seen only in tool calls counts as not found.
   Facts that the summary kept are more likely to be used again, which favours the summary.
 - CONTROL: the same search asked with the later passage of another fact, to see what luck gives.
 
@@ -36,8 +35,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "hooks"))
 from aus_hooks import recall  # noqa: E402
 
 SAMPLE = 30
-CALL = 500                  # characters of a tool call that count
-SKIP = {"content", "old_string", "new_string", "edits", "new_source"}      # file contents
 MIN_FACTS = 5               # a compaction with fewer reused facts says nothing
 FACT = re.compile(r"https?://[^\s)>\"'`\]]+|[\w./\\-]*\w\.[A-Za-z]\w{0,4}\b|\b[A-Za-z]\w*_\w+\b|\b[a-z]+[A-Z]\w+\b|\b\d[\d.,]*\d{2}\b")
 
@@ -76,8 +73,9 @@ def segments(path: Path) -> list[dict]:
                 parts[-1] += [("", p) for p in new]
                 used[-1] += new
             for b in content if isinstance(content, list) else []:
-                if isinstance(b, dict) and b.get("type") == "tool_use" and isinstance(b.get("input"), dict):
-                    used[-1].append(" ".join(v for k, v in b["input"].items() if isinstance(v, str) and k not in SKIP)[:CALL])
+                done = recall.call(b) if isinstance(b, dict) else ""
+                used[-1] += [done] if done else []
+                parts[-1] += [("", done)] if len(done) > 20 else []
     return [{**c, "used": list(dict.fromkeys(used[i])), "earlier": list(dict.fromkeys(sum(parts[:i + 1], []))), "later": list(dict.fromkeys(used[i + 1]))}
             for i, c in enumerate(cuts)]
 

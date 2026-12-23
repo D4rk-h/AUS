@@ -1,7 +1,8 @@
-"""Search what was said earlier in a conversation, and print only the passages that match.
+"""Search what was said and done earlier in a conversation, and print only the passages that match.
 
 Claude Code keeps the whole transcript on disk after it compacts a session. This makes a
-map of it: every paragraph becomes a sparse vector of its words and word pieces, weighted
+map of it: every paragraph, and every tool call (the file, command or search, not its
+output), becomes a sparse vector of its words and word pieces, weighted
 by how rare they are (TF-IDF), and the question is compared with all of them by cosine.
 It is an index, not a learned embedding: it matches words and spellings, not meaning, and
 in exchange it needs no model, no download and no network. The vectors stay here; only
@@ -25,6 +26,8 @@ from aus_hooks.guard_secrets import redact  # noqa: E402
 TOP = 5
 MAX_CHARS = 4000            # about 1,000 tokens
 PASSAGE = 700               # characters
+CALL = 500                  # characters of a tool call
+_CONTENTS = {"content", "old_string", "new_string", "edits", "new_source"}     # what a file holds is on disk
 _NOISE = re.compile(r"<(system-reminder|local-command-[\w-]+|command-[\w-]+|task-notification)\b.*?</\1>", re.S)
 _COMMON = set("the a an and or of to in is it that this for on with as be are was not no you i we do does did what which "
               "how when who de la el los las un una y o que en es se por con para lo no si del al como mas pero su "
@@ -72,8 +75,16 @@ def _split(text: str) -> list[str]:
     return [p.strip() for p in out + [cur] if len(p.strip()) > 20]
 
 
+def call(block: dict) -> str:
+    """What a tool was asked to do. Masked before it is cut: half a secret would not be recognised."""
+    given = block.get("input")
+    if block.get("type") != "tool_use" or not isinstance(given, dict):
+        return ""
+    return redact(" ".join(v for k, v in given.items() if isinstance(v, str) and k not in _CONTENTS))[:CALL].strip()
+
+
 def passages(path: Path) -> list[tuple[str, str]]:
-    """(who said it, text) for what the user and Claude wrote: no tool calls, no tool output."""
+    """(who, text) for what the user and Claude wrote and for what Claude ran: no tool output."""
     out = []
     with open(_long(path), encoding="utf-8", errors="replace") as f:
         for line in f:
@@ -89,6 +100,9 @@ def passages(path: Path) -> list[tuple[str, str]]:
             who = f"{'User' if e['type'] == 'user' else 'Claude'}, {str(e.get('timestamp', ''))[:16].replace('T', ' ')}".rstrip(", ")
             for t in texts:
                 out += [(who, p) for p in _split(_NOISE.sub("", t))]
+            for b in content if isinstance(content, list) else []:
+                if isinstance(b, dict) and len(done := call(b)) > 20:
+                    out.append((f"{who}, {b.get('name', 'tool')}", done))
     return list(dict.fromkeys(out))
 
 
