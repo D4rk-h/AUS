@@ -1,4 +1,4 @@
-"""The replay adds up, its plots are what the data draws, and the README says what they are."""
+"""The replay adds up, its plots are what the data draws, and docs/results.md says what they are."""
 
 import json
 
@@ -7,7 +7,7 @@ from bench.replay import Compaction, REREAD
 from conftest import REPO_ROOT
 
 C = Compaction(after=10, summary=2)
-README = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+RESULTS = (REPO_ROOT / "docs" / "results.md").read_text(encoding="utf-8")
 BENCH = (REPO_ROOT / "bench" / "README.md").read_text(encoding="utf-8")
 
 
@@ -45,17 +45,17 @@ def test_the_committed_plots_are_what_the_data_draws():
     for name, svg in drawn.items():
         assert (plots / name).read_bytes().decode("utf-8") == svg, name
         assert "SIMULATED" in svg or "MEASURED on one session" in svg
-        assert f"early_compaction/plots/{name}" in README + BENCH
+        assert f"early_compaction/plots/{name}" in RESULTS + BENCH
 
 
-def test_the_readme_states_the_replayed_figures_and_their_limits():
+def test_the_results_page_states_the_replayed_figures_and_their_limits():
     s, c = replay.load()
     row = next(r for r in replay.table([s], c) if r["window"] == replay.RECOMMENDED)
     pct = [round(100 - 100 * t / sum(s)) for t in row["tokens"]]
     cost = [round(100 - 100 * x) for x in row["cost"]]
-    assert f"{pct[1]}% fewer input tokens ({pct[2]}% to {pct[0]}%)" in README
-    assert f"{cost[1]}% in cost ({cost[2]}% to {cost[0]}%)" in README
-    assert "**The saving is a simulation over recorded token counts, not a live test.**" in README
+    assert f"{pct[1]}% fewer input tokens ({pct[2]}% to {pct[0]}%)" in RESULTS
+    assert f"{cost[1]}% in cost ({cost[2]}% to {cost[0]}%)" in RESULTS
+    assert "**The saving is a simulation over recorded token counts, not a live test.**" in RESULTS
 
 
 def test_the_setting_offered_is_the_one_replayed():
@@ -83,20 +83,20 @@ def test_every_judgement_quotes_the_real_summary():
     assert all(any(q["said"] in t for t in said) for q in questions)
 
 
-def test_the_readme_states_what_was_kept():
+def test_the_results_page_states_what_was_kept():
     k = replay.kept()
     both = sum(a or b for a, b in zip(k["summary"], k["recall"]))
-    assert f"the summary still answers {sum(k['summary'])}, `recall` finds {sum(k['recall'])}, and one or the other {both}" in README
-    assert all(k["summary"][:11]), "the README says that nothing about the next step was lost"
+    assert f"the summary still answers {sum(k['summary'])}, `recall` finds {sum(k['recall'])}, and one or the other {both}" in RESULTS
+    assert all(k["summary"][:11]), "the page says that nothing about the next step was lost"
 
 
-def test_the_readme_states_the_totals_of_the_real_sessions():
+def test_the_results_page_states_the_totals_of_the_real_sessions():
     rows = json.loads((replay.HERE / "own_sessions.json").read_text(encoding="utf-8"))["rows"]
     assert set(rows[0]) == {"name", "sessions", "before", "after"}, "totals only"
     before, after, big = sum(r["before"] for r in rows), sum(r["after"] for r in rows), rows[-1]
-    assert f"In {sum(r['sessions'] for r in rows)} real sessions of the author, {big['sessions']} that went over 400K" in README
-    assert f"used {100 * big['before'] / before:.0f}% of all input tokens" in README
-    assert f"taken {100 - 100 * after / before:.0f}% off the total, and {100 - 100 * big['after'] / big['before']:.0f}% off those {big['sessions']}" in README
+    assert f"In {sum(r['sessions'] for r in rows)} real sessions of the author, {big['sessions']} that went over 400K" in RESULTS
+    assert f"used {100 * big['before'] / before:.0f}% of all input tokens" in RESULTS
+    assert f"taken {100 - 100 * after / before:.0f}% off the total, and {100 - 100 * big['after'] / big['before']:.0f}% off those {big['sessions']}" in RESULTS
 
 
 def test_a_session_under_the_window_is_drawn_as_saving_nothing():

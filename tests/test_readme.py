@@ -1,19 +1,21 @@
+"""The README stays short, and the documents behind it keep every figure and every limit."""
+
 import json
 import re
 
 import pytest
 
-from conftest import COMMANDS_DIR, README_PATH, REPO_ROOT, SKILLS_DIR, baseline
+from conftest import COMMANDS_DIR, DOC_PATHS, README_PATH, REPO_ROOT, SKILLS_DIR, baseline
 from eval.budget import measure_always_on, measure_commands
 from eval.context_economy import cold_start_cost
 
 
 def _text():
-    return README_PATH.read_text(encoding="utf-8")
+    return "\n".join(p.read_text(encoding="utf-8") for p in DOC_PATHS)
 
 
 def _flat():
-    """README with whitespace collapsed, so a pinned phrase survives line wrapping."""
+    """The documents with whitespace collapsed, so a pinned phrase survives line wrapping."""
     return re.sub(r"\s+", " ", _text())
 
 
@@ -33,8 +35,8 @@ def test_readme_never_calls_the_proxy_tokens():
     t = _flat()
     assert "not tokens" in t
     # The replay is the exception: its figures are the API's own token counts, not the proxy.
-    start = t.index("### Where the tokens go")
-    t = t[:start] + t[t.index("### The first benchmark in plots", start):]
+    start = t.index("## Where the tokens go")
+    t = t[:start] + t[t.index("## What has and has not been verified", start):]
     for m in re.finditer(r"\d[\d,.]*\s*[kKmM]?\s+tokens", t):
         raise AssertionError(f"README states a token count: {m.group(0)}")
 
@@ -46,7 +48,7 @@ def test_readme_credits_every_upstream():
 
 
 def _credit(name):
-    """The README credits bullet that starts with this bolded name."""
+    """The credits bullet that starts with this bolded name."""
     bullets = [b for b in _text().split(chr(10) + "- ") if b.startswith(f"**{name}")]
     assert len(bullets) == 1, f"no single credit bullet for {name}"
     return re.sub(r"\s+", " ", bullets[0])
@@ -147,7 +149,7 @@ def test_readme_reports_the_benchmark_as_it_came_out():
     assert "made after the results and not pre-registered" in t
     assert "those runs could not have, because the specification was only in the conversation" in t
     link = RESULT_FILE.relative_to(REPO_ROOT).as_posix()
-    assert f"]({link})" in t
+    assert f"](../{link})" in t
 
 
 def test_readme_says_the_benchmark_measured_an_earlier_version():
@@ -316,7 +318,7 @@ def test_readme_does_not_turn_the_corpus_into_a_catch_rate():
 
 
 def test_readme_links_the_conventions_document_and_it_covers_the_rules():
-    assert "docs/conventions.md" in _flat()
+    assert "docs/conventions.md" in README_PATH.read_text(encoding="utf-8")
     doc = (REPO_ROOT / "docs" / "conventions.md").read_text(encoding="utf-8")
     prose = re.sub(r"\s+", " ", doc)  # the pinned phrases survive line wrapping
     for heading in ("## Hooks fail open and silent", "## Evals and the build fail loud",
@@ -328,7 +330,7 @@ def test_readme_links_the_conventions_document_and_it_covers_the_rules():
     assert "raises, with the path in the message" in prose
     # The one deliberate exception, named, with its compensating control.
     assert "The one place the rule is deliberately bent:" in prose
-    assert "disclosed in the README" in prose
+    assert "disclosed in `docs/reference.md`" in prose
     # Where the numbers live, both homes.
     assert "`eval/baseline.json`" in prose and "`tests/conftest.py`" in prose
     # The standing test rule, in the form it has to be applied in.
@@ -342,3 +344,41 @@ def test_readme_snippets_say_where_to_run_them():
     assert "Measure it yourself, from the repository root" in t
     assert "the `eval` package is not installed, so it is imported from the working directory" in t
     assert "Run it from the repository root too, for the same reason" in t
+
+
+def test_the_readme_stays_short():
+    """It had grown to 4,163 words. Explanations go in docs/."""
+    text = README_PATH.read_text(encoding="utf-8")
+    assert len(text.split()) <= 450
+    assert text.count("![") <= 2
+
+
+def test_the_readme_leads_to_every_document_and_links_work():
+    text = README_PATH.read_text(encoding="utf-8")
+    for doc in DOC_PATHS:
+        assert f"({doc.relative_to(REPO_ROOT).as_posix()})" in text, doc
+    for page in (README_PATH, *DOC_PATHS):
+        for link in re.findall(r"\]\((?!https?:)([^)#]+)", page.read_text(encoding="utf-8")):
+            assert (page.parent / link).exists(), f"{page.name}: {link}"
+
+
+def test_the_short_readme_keeps_the_limits_next_to_the_claims():
+    """Short must not mean flattering: the figures agree with the data, and the caveats stay."""
+    from bench import replay
+    t = re.sub(r"\s+", " ", README_PATH.read_text(encoding="utf-8"))
+    rows = json.loads((replay.HERE / "own_sessions.json").read_text(encoding="utf-8"))["rows"]
+    saved = 100 - 100 * sum(r["after"] for r in rows) / sum(r["before"] for r in rows)
+    k = replay.kept()
+    both = sum(a or b for a, b in zip(k["summary"], k["recall"]))
+    assert f"{saved:.0f}% fewer input tokens" in t and "Simulated, and short sessions save nothing" in t
+    assert f"{sum(k['summary'])} of {len(k['summary'])} answers were still there, and {both} with `recall`" in t
+    assert "In the only live benchmark, on two tiny projects, AUS did not save tokens" in t
+    assert "misses about one dangerous command in three" in t and "not a sandbox" in t
+
+
+def test_the_readme_names_every_command_and_credits_every_upstream():
+    text = README_PATH.read_text(encoding="utf-8")
+    for command in COMMANDS_DIR.glob("*.md"):
+        assert f"`/{command.stem}`" in text
+    for who in ("obra/superpowers", "Jesse Vincent", "sponsors/safishamsi", "Safi Shamsi", "affaan-m/ECC", "Affaan Mustafa"):
+        assert who in text
