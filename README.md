@@ -1,3 +1,5 @@
+<img src="assets/logo.svg" alt="AUS, with a boomerang as the A" width="220">
+
 # AUS: Amazingly Useful Skill-set
 
 A small Claude Code plugin that spends fewer tokens in long sessions, remembers your project between them, and asks before anything destructive. It works with any language or architecture, and it has three skills, not three hundred.

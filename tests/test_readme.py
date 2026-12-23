@@ -357,6 +357,8 @@ def test_the_readme_leads_to_every_document_and_links_work():
     text = README_PATH.read_text(encoding="utf-8")
     for doc in DOC_PATHS:
         assert f"({doc.relative_to(REPO_ROOT).as_posix()})" in text, doc
+    for image in re.findall(r'<img src="([^"]+)"', text):
+        assert (REPO_ROOT / image).exists(), image
     for page in (README_PATH, *DOC_PATHS):
         for link in re.findall(r"\]\((?!https?:)([^)#]+)", page.read_text(encoding="utf-8")):
             assert (page.parent / link).exists(), f"{page.name}: {link}"
