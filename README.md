@@ -1,4 +1,4 @@
-<img src="assets/logo.svg" alt="AUS, with a boomerang as the A" width="220">
+<img src="assets/icon.svg" alt="AUS logo: a banded boomerang shaped like an A" width="110">
 
 # AUS: Amazingly Useful Skill-set
 
