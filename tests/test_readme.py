@@ -366,11 +366,13 @@ def test_the_short_readme_keeps_the_limits_next_to_the_claims():
     """Short must not mean flattering: the figures agree with the data, and the caveats stay."""
     from bench import replay
     t = re.sub(r"\s+", " ", README_PATH.read_text(encoding="utf-8"))
-    rows = json.loads((replay.HERE / "own_sessions.json").read_text(encoding="utf-8"))["rows"]
-    saved = 100 - 100 * sum(r["after"] for r in rows) / sum(r["before"] for r in rows)
+    own = json.loads((replay.HERE / "own_sessions.json").read_text(encoding="utf-8"))
     k = replay.kept()
     both = sum(a or b for a, b in zip(k["summary"], k["recall"]))
-    assert f"{saved:.0f}% fewer input tokens" in t and "Simulated, and short sessions save nothing" in t
+    # Against the default, never against the author's old 1M setting, which flatters AUS.
+    assert f"{own['saved_tokens'][1]:.0%} fewer input tokens than Claude Code's default, and {own['saved_input_cost'][1]:.0%} less input cost" in t
+    assert f"{sum(r['sessions'] for r in own['rows'])} real sessions of one person. Simulated. {own['rows'][0]['sessions']} of them were short and save nothing" in t
+    assert "comes from a Claude Code setting" in t
     assert f"{sum(k['summary'])} of {len(k['summary'])} answers were still there, and {both} with `recall`" in t
     assert "In the only live benchmark, on two tiny projects, AUS did not save tokens" in t
     assert "misses about one dangerous command in three" in t and "not a sandbox" in t

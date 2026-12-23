@@ -1,29 +1,49 @@
 {
- "about": "Totals of the token counters in 439 Claude Code sessions of AUS's author, 2026-12-23, published with their permission. Made with `python -m bench.replay --mine`. No text, names or projects.",
+ "about": "Totals of the token counters in 440 Claude Code sessions of AUS's author, 2026-12-23, published with their permission. Made with `python -m bench.replay --mine FILE.json`. No text, names or projects.",
  "rows": [
   {
    "name": "under 120K",
-   "sessions": 365,
-   "before": 68822343,
-   "after": 68822343
+   "sessions": 366,
+   "recorded": 68886225,
+   "default": 68886225,
+   "aus": 68886225
   },
   {
    "name": "120K to 200K",
    "sessions": 31,
-   "before": 50166099,
-   "after": 34649573
+   "recorded": 50166099,
+   "default": 50166099,
+   "aus": 34649573
   },
   {
    "name": "200K to 400K",
    "sessions": 25,
-   "before": 401854087,
-   "after": 158835022
+   "recorded": 401854087,
+   "default": 401854087,
+   "aus": 158835022
   },
   {
    "name": "over 400K",
    "sessions": 18,
-   "before": 1642767411,
-   "after": 277079680
+   "recorded": 1648163450,
+   "default": 708987154,
+   "aus": 278854740
   }
+ ],
+ "saved_tokens": [
+  0.6015,
+  0.5599,
+  0.5174
+ ],
+ "saved_input_cost": [
+  0.3415,
+  0.2829,
+  0.2152
+ ],
+ "largest_5_share": 0.4739,
+ "saved_tokens_without_largest_5": [
+  0.5726,
+  0.5313,
+  0.4896
  ]
 }
