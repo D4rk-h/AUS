@@ -32,6 +32,9 @@ def test_readme_never_calls_the_proxy_tokens():
     # Tokens may be named only to say they are NOT what is measured.
     t = _flat()
     assert "not tokens" in t
+    # The replay is the exception: its figures are the API's own token counts, not the proxy.
+    start = t.index("### Where the tokens go")
+    t = t[:start] + t[t.index("### The first benchmark in plots", start):]
     for m in re.finditer(r"\d[\d,.]*\s*[kKmM]?\s+tokens", t):
         raise AssertionError(f"README states a token count: {m.group(0)}")
 
@@ -137,7 +140,7 @@ def test_readme_reports_the_benchmark_as_it_came_out():
         assert all(a["correct"] == 3 for a in row["arms"].values())
     assert f"took {more['positive']:.0f}% and {more['negative']:.1f}% more input tokens to the first edit" in t
     assert "**not met**" in report.render()
-    assert "did not meet its success criterion. No token saving has been demonstrated." in t
+    assert "did not meet its success criterion. No token saving has been demonstrated in a live run." in t
     assert "Every run in every arm was graded correct" in t
     assert "two tiny projects, with three runs per arm" in t and "not statistically significant" in t
     # The favourable finding never appears without what limits it.

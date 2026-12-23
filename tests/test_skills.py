@@ -72,7 +72,7 @@ def test_knowledge_base_states_the_protocol_it_needs_to_stand_alone():
     # escalation ladder, in order, ending with one question to the user
     ladder = body.index("escalation ladder")
     steps = [body.index(s, ladder) for s in ("`kb/00-brief.md`", "`graphify query`", "the specific note",
-                                             "a specific section of `checkpoint.md`", "**one** precise question")]
+                                             "a specific section of `checkpoint.md`", "scripts/recall", "**one** precise question")]
     assert steps == sorted(steps)
     # superseded notes are never deleted
     assert "never delete" in low and "`superseded`" in body
