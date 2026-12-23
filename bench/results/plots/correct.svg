@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 470" width="760" height="470" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<title id="t">Did the resumed session do the right thing?</title>
+<desc id="d">Official grade, py-textstats, Full chat (Oracle): 3 of 3; Later check, py-textstats, Full chat (Oracle): 3 of 3; Official grade, py-textstats, AUS: 3 of 3; Later check, py-textstats, AUS: 3 of 3; Official grade, py-textstats, No notes (Baseline): 3 of 3; Later check, py-textstats, No notes (Baseline): 0 of 3; Official grade, scenario-02, Full chat (Oracle): 3 of 3; Later check, scenario-02, Full chat (Oracle): 3 of 3; Official grade, scenario-02, AUS: 3 of 3; Later check, scenario-02, AUS: 3 of 3; Official grade, scenario-02, No notes (Baseline): 3 of 3; Later check, scenario-02, No notes (Baseline): 3 of 3.</desc>
+<rect width="760" height="470" rx="6" fill="#ffffff"/>
+<text x="24" y="34" font-size="18" fill="#191919" text-anchor="start" font-weight="600">Did the resumed session do the right thing?</text>
+<text x="24" y="56" font-size="13" fill="#666666" text-anchor="start" font-weight="400">Each square is one run; filled means it passed.</text>
+<text x="190" y="90" font-size="14" fill="#191919" text-anchor="start" font-weight="600">Official grade</text>
+<text x="190" y="108" font-size="12" fill="#666666" text-anchor="start" font-weight="400">right files edited, pre-registered</text>
+<text x="470" y="90" font-size="14" fill="#191919" text-anchor="start" font-weight="600">Later check</text>
+<text x="470" y="108" font-size="12" fill="#666666" text-anchor="start" font-weight="400">right behaviour, NOT pre-registered</text>
+<text x="24" y="142" font-size="14" fill="#191919" text-anchor="start" font-weight="600">py-textstats</text>
+<text x="166" y="172" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Full chat (Oracle)</text>
+<rect x="190" y="158" width="20" height="20" rx="4" fill="#00b894"/>
+<rect x="216" y="158" width="20" height="20" rx="4" fill="#00b894"/>
+<rect x="242" y="158" width="20" height="20" rx="4" fill="#00b894"/>
+<text x="274" y="172" font-size="13" fill="#191919" text-anchor="start" font-weight="400">3 of 3</text>
+<rect x="470" y="158" width="20" height="20" rx="4" fill="#00b894"/>
+<rect x="496" y="158" width="20" height="20" rx="4" fill="#00b894"/>
+<rect x="522" y="158" width="20" height="20" rx="4" fill="#00b894"/>
+<text x="554" y="172" font-size="13" fill="#191919" text-anchor="start" font-weight="400">3 of 3</text>
+<text x="166" y="204" font-size="13" fill="#191919" text-anchor="end" font-weight="400">AUS</text>
+<rect x="190" y="190" width="20" height="20" rx="4" fill="#257de0"/>
+<rect x="216" y="190" width="20" height="20" rx="4" fill="#257de0"/>
+<rect x="242" y="190" width="20" height="20" rx="4" fill="#257de0"/>
+<text x="274" y="204" font-size="13" fill="#191919" text-anchor="start" font-weight="400">3 of 3</text>
+<rect x="470" y="190" width="20" height="20" rx="4" fill="#257de0"/>
+<rect x="496" y="190" width="20" height="20" rx="4" fill="#257de0"/>
+<rect x="522" y="190" width="20" height="20" rx="4" fill="#257de0"/>
+<text x="554" y="204" font-size="13" fill="#191919" text-anchor="start" font-weight="400">3 of 3</text>
+<text x="166" y="236" font-size="13" fill="#191919" text-anchor="end" font-weight="400">No notes (Baseline)</text>
+<rect x="190" y="222" width="20" height="20" rx="4" fill="#f47230"/>
+<rect x="216" y="222" width="20" height="20" rx="4" fill="#f47230"/>
+<rect x="242" y="222" width="20" height="20" rx="4" fill="#f47230"/>
+<text x="274" y="236" font-size="13" fill="#191919" text-anchor="start" font-weight="400">3 of 3</text>
+<rect x="470" y="222" width="20" height="20" rx="4" fill="#ececec"/>
+<rect x="496" y="222" width="20" height="20" rx="4" fill="#ececec"/>
+<rect x="522" y="222" width="20" height="20" rx="4" fill="#ececec"/>
+<text x="554" y="236" font-size="13" fill="#191919" text-anchor="start" font-weight="400">0 of 3</text>
+<text x="24" y="288" font-size="14" fill="#191919" text-anchor="start" font-weight="600">scenario-02</text>
+<text x="166" y="318" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Full chat (Oracle)</text>
+<rect x="190" y="304" width="20" height="20" rx="4" fill="#00b894"/>
+<rect x="216" y="304" width="20" height="20" rx="4" fill="#00b894"/>
+<rect x="242" y="304" width="20" height="20" rx="4" fill="#00b894"/>
+<text x="274" y="318" font-size="13" fill="#191919" text-anchor="start" font-weight="400">3 of 3</text>
+<rect x="470" y="304" width="20" height="20" rx="4" fill="#00b894"/>
+<rect x="496" y="304" width="20" height="20" rx="4" fill="#00b894"/>
+<rect x="522" y="304" width="20" height="20" rx="4" fill="#00b894"/>
+<text x="554" y="318" font-size="13" fill="#191919" text-anchor="start" font-weight="400">3 of 3</text>
+<text x="166" y="350" font-size="13" fill="#191919" text-anchor="end" font-weight="400">AUS</text>
+<rect x="190" y="336" width="20" height="20" rx="4" fill="#257de0"/>
+<rect x="216" y="336" width="20" height="20" rx="4" fill="#257de0"/>
+<rect x="242" y="336" width="20" height="20" rx="4" fill="#257de0"/>
+<text x="274" y="350" font-size="13" fill="#191919" text-anchor="start" font-weight="400">3 of 3</text>
+<rect x="470" y="336" width="20" height="20" rx="4" fill="#257de0"/>
+<rect x="496" y="336" width="20" height="20" rx="4" fill="#257de0"/>
+<rect x="522" y="336" width="20" height="20" rx="4" fill="#257de0"/>
+<text x="554" y="350" font-size="13" fill="#191919" text-anchor="start" font-weight="400">3 of 3</text>
+<text x="166" y="382" font-size="13" fill="#191919" text-anchor="end" font-weight="400">No notes (Baseline)</text>
+<rect x="190" y="368" width="20" height="20" rx="4" fill="#f47230"/>
+<rect x="216" y="368" width="20" height="20" rx="4" fill="#f47230"/>
+<rect x="242" y="368" width="20" height="20" rx="4" fill="#f47230"/>
+<text x="274" y="382" font-size="13" fill="#191919" text-anchor="start" font-weight="400">3 of 3</text>
+<rect x="470" y="368" width="20" height="20" rx="4" fill="#f47230"/>
+<rect x="496" y="368" width="20" height="20" rx="4" fill="#f47230"/>
+<rect x="522" y="368" width="20" height="20" rx="4" fill="#f47230"/>
+<text x="554" y="382" font-size="13" fill="#191919" text-anchor="start" font-weight="400">3 of 3</text>
+<text x="24" y="426" font-size="12" fill="#666666" text-anchor="start" font-weight="400">The later check was made by Claude agents after the results were known, and changes no grade.</text>
+<text x="24" y="444" font-size="12" fill="#666666" text-anchor="start" font-weight="400">On py-textstats the Baseline could not have passed it: the specification was only in the chat and in AUS's notes.</text>
+</svg>

@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 518" width="760" height="518" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<title id="t">Input tokens until the first edit</title>
+<desc id="d">Means. py-textstats, Full chat (Oracle): 21,181; py-textstats, AUS: 38,516; py-textstats, No notes (Baseline): 33,379; scenario-02, Full chat (Oracle): 19,963; scenario-02, AUS: 35,147; scenario-02, No notes (Baseline): 34,002.</desc>
+<rect width="760" height="518" rx="6" fill="#ffffff"/>
+<text x="24" y="34" font-size="18" fill="#191919" text-anchor="start" font-weight="600">Input tokens until the first edit</text>
+<text x="24" y="56" font-size="13" fill="#666666" text-anchor="start" font-weight="400">Lower is better. Each dot is one run; the vertical line is the mean of the arm's correct runs.</text>
+<text x="24" y="92" font-size="14" fill="#191919" text-anchor="start" font-weight="600">py-textstats</text>
+<text x="132" y="92" font-size="13" fill="#666666" text-anchor="start" font-weight="400">AUS's notes should help here</text>
+<text x="736" y="92" font-size="12" fill="#666666" text-anchor="end" font-weight="400">mean</text>
+<line x1="180.0" x2="180.0" y1="104" y2="236" stroke="#e3e3e3"/>
+<text x="180" y="253" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<line x1="295.0" x2="295.0" y1="104" y2="236" stroke="#e3e3e3"/>
+<text x="295" y="253" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">10K</text>
+<line x1="410.0" x2="410.0" y1="104" y2="236" stroke="#e3e3e3"/>
+<text x="410" y="253" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">20K</text>
+<line x1="525.0" x2="525.0" y1="104" y2="236" stroke="#e3e3e3"/>
+<text x="525" y="253" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">30K</text>
+<line x1="640.0" x2="640.0" y1="104" y2="236" stroke="#e3e3e3"/>
+<text x="640" y="253" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">40K</text>
+<text x="166" y="130" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Full chat (Oracle)</text>
+<text x="736" y="130" font-size="13" fill="#191919" text-anchor="end" font-weight="600">21,181</text>
+<line x1="423.6" x2="423.6" y1="109" y2="143" stroke="#191919" stroke-width="2"/>
+<circle cx="359.4" cy="115" r="5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="552.0" cy="126" r="5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="359.4" cy="137" r="5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<text x="166" y="174" font-size="13" fill="#191919" text-anchor="end" font-weight="400">AUS</text>
+<text x="736" y="174" font-size="13" fill="#191919" text-anchor="end" font-weight="600">38,516</text>
+<line x1="622.9" x2="622.9" y1="153" y2="187" stroke="#191919" stroke-width="2"/>
+<circle cx="619.4" cy="159" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="620.0" cy="170" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="629.4" cy="181" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<text x="166" y="218" font-size="13" fill="#191919" text-anchor="end" font-weight="400">No notes (Baseline)</text>
+<text x="736" y="218" font-size="13" fill="#191919" text-anchor="end" font-weight="600">33,379</text>
+<line x1="563.9" x2="563.9" y1="197" y2="231" stroke="#191919" stroke-width="2"/>
+<circle cx="558.1" cy="203" r="5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="561.0" cy="214" r="5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="572.5" cy="225" r="5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<text x="24" y="290" font-size="14" fill="#191919" text-anchor="start" font-weight="600">scenario-02</text>
+<text x="123" y="290" font-size="13" fill="#666666" text-anchor="start" font-weight="400">control: the notes should not help here</text>
+<text x="736" y="290" font-size="12" fill="#666666" text-anchor="end" font-weight="400">mean</text>
+<line x1="180.0" x2="180.0" y1="302" y2="434" stroke="#e3e3e3"/>
+<text x="180" y="451" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<line x1="295.0" x2="295.0" y1="302" y2="434" stroke="#e3e3e3"/>
+<text x="295" y="451" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">10K</text>
+<line x1="410.0" x2="410.0" y1="302" y2="434" stroke="#e3e3e3"/>
+<text x="410" y="451" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">20K</text>
+<line x1="525.0" x2="525.0" y1="302" y2="434" stroke="#e3e3e3"/>
+<text x="525" y="451" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">30K</text>
+<line x1="640.0" x2="640.0" y1="302" y2="434" stroke="#e3e3e3"/>
+<text x="640" y="451" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">40K</text>
+<text x="166" y="328" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Full chat (Oracle)</text>
+<text x="736" y="328" font-size="13" fill="#191919" text-anchor="end" font-weight="600">19,963</text>
+<line x1="409.6" x2="409.6" y1="307" y2="341" stroke="#191919" stroke-width="2"/>
+<circle cx="351.0" cy="313" r="5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="351.0" cy="324" r="5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="526.8" cy="335" r="5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<text x="166" y="372" font-size="13" fill="#191919" text-anchor="end" font-weight="400">AUS</text>
+<text x="736" y="372" font-size="13" fill="#191919" text-anchor="end" font-weight="600">35,147</text>
+<line x1="584.2" x2="584.2" y1="351" y2="385" stroke="#191919" stroke-width="2"/>
+<circle cx="583.5" cy="357" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="586.0" cy="368" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="583.1" cy="379" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<text x="166" y="416" font-size="13" fill="#191919" text-anchor="end" font-weight="400">No notes (Baseline)</text>
+<text x="736" y="416" font-size="13" fill="#191919" text-anchor="end" font-weight="600">34,002</text>
+<line x1="571.0" x2="571.0" y1="395" y2="429" stroke="#191919" stroke-width="2"/>
+<circle cx="560.3" cy="401" r="5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="578.6" cy="412" r="5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="574.2" cy="423" r="5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<text x="24" y="474" font-size="12" fill="#666666" text-anchor="start" font-weight="400">3 runs per arm: too few for statistical significance. Measured on an earlier version of AUS.</text>
+<text x="24" y="492" font-size="12" fill="#666666" text-anchor="start" font-weight="400">About 30,000 tokens of each AUS and Baseline figure are the fixed cost of Claude Code itself.</text>
+</svg>

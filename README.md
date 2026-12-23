@@ -46,6 +46,16 @@ bash <aus>/hooks/run-hook.cmd guard status
 - **The guard is tested against a fixed corpus, not in use.** Every dangerous call in `eval/guard_corpus.py` asks and every ordinary one is left alone, and the build fails otherwise. That is a regression test written by the same hands as the rules. It is not a catch rate for the real world, and no such rate is claimed.
 - **An independent test found much less.** A reviewer ran the guard on calls its author had not seen. The first version asked on 50 of 83 dangerous ones (60%) and wrongly interrupted 1 of 92 ordinary ones (1.1%). After fixes, on a new set, commit `9449d89` asked on 48 of 71 (68%) and wrongly interrupted 1 of 107 (0.9%). It was the same reviewer both times, who knew the first version's rules, so the second set was fresh but not fully blind, and the samples are too small to call the difference an improvement. Later changes have not been measured independently. The examples the reviewer quoted are now in the corpus, marked `origin="review"`, and no longer count as independent evidence. **Expect the guard to miss about one dangerous call in three.**
 
+### The first benchmark in plots
+
+It measured an earlier version, on two tiny projects with three runs per arm. "No notes" is a session that had only the project; "full chat" is one that was given the whole original conversation.
+
+![Runs that did the right thing, per arm: the official grade, and a later check that was not pre-registered](bench/results/plots/correct.svg)
+
+![Input tokens until the first edit, one dot per run: AUS used slightly more than the Baseline on both scenarios](bench/results/plots/tokens-first-edit.svg)
+
+![Input tokens over the whole run, one dot per run: AUS used more than the Baseline on py-textstats, and about the same on scenario-02](bench/results/plots/tokens-whole-run.svg)
+
 ## What is in this release
 
 - `aus:knowledge-base`: keeps a `kb/` folder of short notes, with `kb/00-brief.md` as the entry point.
