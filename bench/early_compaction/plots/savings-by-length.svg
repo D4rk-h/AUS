@@ -21,8 +21,8 @@
 <text x="700" y="350" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">300K</text>
 <line x1="328.0" x2="328.0" y1="100" y2="330" stroke="#666666" stroke-dasharray="4 4"/>
 <text x="320" y="112" font-size="12" fill="#666666" text-anchor="end" font-weight="400">never compacts: saves nothing</text>
-<polygon points="121.9,330.0 159.3,330.0 184.9,330.0 204.4,330.0 242.8,330.0 279.9,330.0 347.4,264.4 592.6,164.5 655.2,126.7 655.2,175.5 592.6,216.7 347.4,295.0 279.9,330.0 242.8,330.0 204.4,330.0 184.9,330.0 159.3,330.0 121.9,330.0" fill="#257de0" fill-opacity="0.15"/>
-<polyline points="121.9,330.0 159.3,330.0 184.9,330.0 204.4,330.0 242.8,330.0 279.9,330.0 347.4,279.7 592.6,182.5 655.2,153.8" fill="none" stroke="#257de0" stroke-width="2"/>
+<polygon points="121.9,330.0 159.3,330.0 184.9,330.0 204.4,330.0 242.8,330.0 279.9,330.0 328.0,330.0 347.4,264.4 592.6,164.5 655.2,126.7 655.2,175.5 592.6,216.7 347.4,295.0 328.0,330.0 279.9,330.0 242.8,330.0 204.4,330.0 184.9,330.0 159.3,330.0 121.9,330.0" fill="#257de0" fill-opacity="0.15"/>
+<polyline points="121.9,330.0 159.3,330.0 184.9,330.0 204.4,330.0 242.8,330.0 279.9,330.0 328.0,330.0 347.4,279.7 592.6,182.5 655.2,153.8" fill="none" stroke="#257de0" stroke-width="2"/>
 <circle cx="121.9" cy="330.0" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
 <circle cx="159.3" cy="330.0" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
 <circle cx="184.9" cy="330.0" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
@@ -32,7 +32,7 @@
 <circle cx="347.4" cy="279.7" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
 <circle cx="592.6" cy="182.5" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
 <circle cx="655.2" cy="153.8" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
-<text x="655.217" y="139.794" font-size="14" fill="#191919" text-anchor="middle" font-weight="600">46%</text>
+<text x="665.217" y="159.794" font-size="18" fill="#191919" text-anchor="start" font-weight="600">46%</text>
 <text x="390" y="372" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">context when the session ends</text>
 <text x="24" y="404" font-size="12" fill="#666666" text-anchor="start" font-weight="400">SIMULATED from one recorded session. The line assumes 20,000 tokens read again after each compaction;</text>
 <text x="24" y="422" font-size="12" fill="#666666" text-anchor="start" font-weight="400">the band runs from none (top) to 40,000 (bottom).</text>
