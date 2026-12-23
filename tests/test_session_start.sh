@@ -70,6 +70,25 @@ case_brief_is_injected() {
   grep -qF 'FIRST LINE of the brief' "$CASE/ctx" || { echo "first line missing"; return 1; }
 }
 
+case_front_matter_is_not_injected() {
+  # The metadata is for the sync; injecting it is paid for on every call.
+  new_case front_matter
+  local eol
+  for eol in '\n' '\r\n'; do
+    printf -- "---${eol}checkpoint_sha: abc123${eol}graph: stale${eol}---${eol}# Brief: x${eol}${eol}---${eol}body${eol}" > "$CASE/kb/00-brief.md"
+    run_hook "$CASE" "$CASE/out" "$CASE/err"
+    json_context "$CASE/out" > "$CASE/ctx" 2>"$CASE/pyerr" || { echo "bad JSON: $(<"$CASE/pyerr")"; return 1; }
+    ! grep -qE 'checkpoint_sha|graph: stale' "$CASE/ctx" || { echo "metadata injected"; return 1; }
+    grep -qF '# Brief: x' "$CASE/ctx" && grep -qF 'body' "$CASE/ctx" || { echo "body lost"; return 1; }
+    [ "$(grep -c -- '^---' "$CASE/ctx")" -eq 1 ] || { echo "a rule in the body was taken for front matter"; return 1; }
+  done
+  # Never closed: it is not front matter, and nothing may be lost.
+  printf -- '---\nkeep: me\n# Brief: x\n' > "$CASE/kb/00-brief.md"
+  run_hook "$CASE" "$CASE/out" "$CASE/err"
+  json_context "$CASE/out" > "$CASE/ctx" 2>"$CASE/pyerr" || { echo "bad JSON: $(<"$CASE/pyerr")"; return 1; }
+  grep -qF 'keep: me' "$CASE/ctx" || { echo "an unclosed block was dropped"; return 1; }
+}
+
 case_brief_over_cap_is_truncated() {
   new_case cap
   local i
@@ -291,7 +310,7 @@ case_via_run_hook_shim() {
   grep -qF 'SHIM brief line' "$CASE/ctx" || { echo "brief missing"; return 1; }
 }
 
-for name in no_brief_emits_nothing brief_is_injected brief_over_cap_is_truncated \
+for name in no_brief_emits_nothing brief_is_injected front_matter_is_not_injected brief_over_cap_is_truncated \
             long_single_line_is_truncated_at_the_byte_cap \
             brief_that_exactly_fills_the_byte_cap_is_not_truncated \
             byte_cut_inside_a_multibyte_character_stays_valid \

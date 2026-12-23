@@ -9,8 +9,8 @@ Do these in order. **Edit nothing the user has not agreed to in this conversatio
 
 1. **graphify.** Run `command -v graphify`. If it is missing, ask before installing it: `uv tool install graphifyy` if `uv` exists, otherwise `pip install graphifyy` (two "y"s; the command is `graphify`). If it cannot be installed, continue: `kb/` works without the graph and is searched with `grep`.
 2. **superpowers.** AUS leaves brainstorming, planning, TDD, debugging and review to it. If no `superpowers:` skill is available in this session, tell the user they can add it from AUS's own marketplace with `/plugin install superpowers@aus`. Do not install it for them.
-3. **The knowledge base.** Name the files it would create, and after a yes follow **Setup (once)** in the `aus:knowledge-base` skill to create `checkpoint.md` and `kb/`. If `kb/` exists already, leave its notes alone and only run the staleness check. Building the graph spends tokens, so ask about that separately.
-4. **The `CLAUDE.md` block.** Offer the block given in step 5 of that same Setup. Show the diff against the project's current `CLAUDE.md`, and append it only after a yes.
+3. **The knowledge base.** Name the files it would create, and after a yes follow `references/setup.md` of the `aus:knowledge-base` skill to create `checkpoint.md` and `kb/`. If `kb/` exists already, leave its notes alone and only run the staleness check. Building the graph spends tokens, so ask about that separately.
+4. **The `CLAUDE.md` block.** Offer the block given in step 5 of that same file. Show the diff against the project's current `CLAUDE.md`, and append it only after a yes.
 5. **`permissions.deny`.** Offer these for `.claude/settings.json`, as separate choices, merging with whatever is there and never replacing it:
    - `"Read(~/.claude/projects/**)"` keeps transcripts from being reread. It does not cover reads through the shell.
    - `"Bash(git push --force *)"` refuses a force-push outright, for a user who wants a refusal instead of the guard's question. It matches commands that begin exactly like that, and not `git push -f` or `git push origin x --force`.
