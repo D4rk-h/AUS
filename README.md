@@ -20,6 +20,10 @@ Claude reads the whole conversation again on every call. AUS offers to compact i
 
 ![Input tokens saved by session length, simulated: nothing under 120K of context, 46% at 278K](bench/early_compaction/plots/savings-by-length.svg)
 
+And little is lost: 34 of 35 answers could still be found, in a context 16 times smaller.
+
+![Answers still available after a real compaction, of 35: 31 in the summary, 34 with recall](bench/early_compaction/plots/what-is-kept.svg)
+
 ## Install
 
 ```
@@ -49,13 +53,11 @@ Three skills, not three hundred. Any language, any architecture.
 
 ## Does it work?
 
-![Input tokens of 440 real sessions, simulated: 1,230M at Claude Code's default of about 400K, 541M compacting at 120K](bench/early_compaction/plots/own-sessions.svg)
-
 - **Tokens:** 56% fewer input tokens than Claude Code's default, and 28% less input cost, over 440 real sessions of one person. Simulated. 366 of them were short and save nothing. The saving comes from a Claude Code setting that AUS offers to turn on.
-- **Memory:** after a real `/compact`, 31 of 35 answers were still there, and 34 with `recall`. In the only live benchmark, on two tiny projects, AUS did not save tokens.
+- **Memory:** after a real `/compact`, 31 of 35 answers were still there, and 34 with `recall`. One session, judged by the AI agent that builds AUS. In the only live benchmark, on two tiny projects, AUS did not save tokens.
 - **Guard:** it misses about one dangerous command in three. It is a safety net, not a sandbox.
 
-To see your own sessions, for free and without sending anything, run this from a copy of the repository:
+See your own sessions, free and locally, from a copy of the repository:
 
 ```
 python -m bench.replay --mine my-sessions.svg
