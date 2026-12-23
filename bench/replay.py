@@ -260,7 +260,8 @@ def _mine_plot(rows: list[dict]) -> str:
 def draw() -> dict[str, str]:
     contexts, c = load()
     ends = json.loads((HERE / "session.json").read_text(encoding="utf-8"))["turn_ends"]
-    return {"savings-by-length.svg": _length_plot(by_length(contexts, ends, c)), "what-is-kept.svg": _kept_plot(kept(), contexts, c),
+    own = json.loads((HERE / "own_sessions.json").read_text(encoding="utf-8"))["rows"]
+    return {"own-sessions.svg": _mine_plot(own), "savings-by-length.svg": _length_plot(by_length(contexts, ends, c)), "what-is-kept.svg": _kept_plot(kept(), contexts, c),
             "context-per-call.svg": _context_plot(contexts, c), "total-input.svg": _total_plot(table([contexts], c))}
 
 

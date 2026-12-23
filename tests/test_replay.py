@@ -90,6 +90,15 @@ def test_the_readme_states_what_was_kept():
     assert all(k["summary"][:11]), "the README says that nothing about the next step was lost"
 
 
+def test_the_readme_states_the_totals_of_the_real_sessions():
+    rows = json.loads((replay.HERE / "own_sessions.json").read_text(encoding="utf-8"))["rows"]
+    assert set(rows[0]) == {"name", "sessions", "before", "after"}, "totals only"
+    before, after, big = sum(r["before"] for r in rows), sum(r["after"] for r in rows), rows[-1]
+    assert f"In {sum(r['sessions'] for r in rows)} real sessions of the author, {big['sessions']} that went over 400K" in README
+    assert f"used {100 * big['before'] / before:.0f}% of all input tokens" in README
+    assert f"taken {100 - 100 * after / before:.0f}% off the total, and {100 - 100 * big['after'] / big['before']:.0f}% off those {big['sessions']}" in README
+
+
 def test_a_session_under_the_window_is_drawn_as_saving_nothing():
     s, c = replay.load()
     ends = json.loads((replay.HERE / "session.json").read_text(encoding="utf-8"))["turn_ends"]

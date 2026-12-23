@@ -54,6 +54,10 @@ Every call processes the whole context again. In a recorded nine-turn session th
 
 ![Context processed at each call of one session: as recorded it climbs to 278K; compacting at 120K, simulated, it stays under 130K](bench/early_compaction/plots/context-per-call.svg)
 
+![Input tokens of 439 real sessions by the largest context each reached: 2,164M as recorded, 539M compacting at 120K, simulated](bench/early_compaction/plots/own-sessions.svg)
+
+- **In 439 real sessions of the author, 18 that went over 400K of context used 76% of all input tokens.** Compacting at 120,000 would have taken 75% off the total, and 83% off those 18. The amounts recorded are real and the reduction is simulated. Most of these models had been set to compact only at 1M, so somebody on the default of about 400K would save less. One person's use, and only the totals are published, so others cannot check them, but anyone can run the same command on their own sessions.
+
 ![Input tokens saved by session length, simulated: nothing under 120K of context, 46% at 278K](bench/early_compaction/plots/savings-by-length.svg)
 
 ![Answers still available after a real compaction, of 35: 31 in the summary, 34 with recall](bench/early_compaction/plots/what-is-kept.svg)
