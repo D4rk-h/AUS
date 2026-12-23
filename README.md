@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/icon.svg" alt="AUS logo: a banded boomerang shaped like an A" width="120">
+<img src="assets/icon.svg" alt="AUS logo: a banded boomerang" width="120">
 
 # AUS
 
@@ -49,7 +49,7 @@ Then run `/aus-bootstrap` in your project. It asks before every change.
 | **A guard** | Asks before force-pushes, merges, mass deletes, destructive SQL and leaked keys |
 | **A workflow** | Planning, TDD, debugging and review, by [superpowers](https://github.com/obra/superpowers) |
 
-Three skills, not three hundred. Any language, any architecture.
+Three skills, for any language or architecture.
 
 ## Does it work?
 
