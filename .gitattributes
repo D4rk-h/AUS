@@ -15,3 +15,4 @@ scripts/run-evals text eol=lf
 bench/fixtures/** -text
 # Compared byte for byte with what `python -m bench plots` draws.
 bench/results/plots/*.svg text eol=lf
+bench/pilot/** -text

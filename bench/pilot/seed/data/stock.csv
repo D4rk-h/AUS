@@ -1,0 +1,243 @@
+sku,name,on_hand,min_level,pack_size,supplier,location
+ST0001,Silicone tube 60W, 280 ,100,100,Ferro Sur,A2
+ST0002,Silicone tube 5x60,2102,0,100,Tornillos Vega,A11
+WS0003,Wood screw M,2015,100,25,Pinturas Alba,A11
+W0004,Washer L,1033,250,10,Tornillos Vega,A2
+DH0005,Door handle M,1918,0,1,Luz Norte,B10
+DM0006,Dust mask 5x60,1044,0,100,Ferro Sur,A10
+WP0007,Wall plug M,2153,100,1,Pinturas Alba,B11
+DH0008,Door handle 60W,964,50,10,Luz Norte,B5
+DH0009,Door handle L,1763,20,25,Ferro Sur,C7
+WS0010,Wood screw 12mm,628,250,1,,A12
+DH0011,Door handle L,1022,10,25,,C6
+P0012,Padlock 60W,1757,50,25,Bricomar,A10
+SD0013,Sanding disc 10mm,2076,10,25,Bricomar,A9
+sb0014,Shelf bracket M,1075,250,5,Bricomar,B11
+WS0015,Wood screw 12mm,1326,0,100,Bricomar,C2
+CT0016,Cable tie S,1212,0,100,Bricomar,C4
+WS0017,Wood screw 12mm,1546,20,1,,D11
+EL0018,Extension lead 10mm,12 boxes,100,1,Pinturas Alba,C12
+SD0019,Sanding disc L,601,10,5,Pinturas Alba,C12
+,Work glove L,754,20,25,Bricomar,C12
+H0021,Hinge 5x60,1735,50,1,Luz Norte,B2
+W0022,Washer M,2228,20,1,Bricomar,D5
+PB0023,Paint brush 2m,507,10,5,Pinturas Alba,B5
+WS0024,Wood screw M,1795,0,1,Pinturas Alba,C5
+DM0025,Dust mask 4x40,1815,250,1,Bricomar,D2
+CT0026,Cable tie 6x80,505,100,1,Pinturas Alba,B5
+TM0027,Tape measure 5x60,74,10,1,Ferro Sur,C4
+W0028,Washer M,1078,0,25,,A11
+WP0029,Wall plug 60W,1990,10,1,Luz Norte,B9
+MT0030,Masking tape 6x80,"2,837",0,5,Bricomar,C10
+SD0031,Sanding disc S,952,100,1,Bricomar,C1
+LB0032,Light bulb L,1451,10,1,Luz Norte,C2
+WG0033,Work glove 6x80,294,20,5,,A6
+dm0034,Dust mask 5x60,2300,0,100,Pinturas Alba,A8
+DH0035,Door handle 4x40, 1735 ,0,1,Tornillos Vega,A8
+DM0036,Dust mask 4x40,"1,257",10,100,Luz Norte,B5
+SD0037,Sanding disc L,23,100,25,,C8
+W0038,Washer S,2106,10,1,Tornillos Vega,B4
+,Cable tie 60W,1580,10,1,Tornillos Vega,B6
+wp0040,Wall plug 60W,61,250,25,Luz Norte,A12
+DH0041,Door handle S,2094,100,25,Tornillos Vega,B8
+PB0042,Paint brush L,2285,10,5,Ferro Sur,C2
+HB0043,Hex bolt 60W,1520,100,1,Pinturas Alba,A12
+PB0044,Paint brush S,1017,100,5,,D3
+WP0045,Wall plug L,1851,0,5,Bricomar,A8
+WG0046,Wood glue 60W,2016,0,10,Bricomar,D7
+PB0047,Paint brush 4x40,2051,250,100,Luz Norte,A4
+TM0048,Tape measure L,"1,558",100,5,,A10
+WP0049,Wall plug S,"1,905",250,100,Luz Norte,D3
+EL0050,Extension lead S,"1,531",0,100,Ferro Sur,D6
+SB0051,Shelf bracket 60W,517,100,100,,C5
+MT0052,Masking tape L,1523,20,10,,C3
+MT0053,Masking tape M,1017,0,1,Ferro Sur,B12
+SB0054,Shelf bracket 2m,1228,0,1,Bricomar,B11
+LB0055,Light bulb S,1440,100,25,Luz Norte,B5
+WG0056,Wood glue 5x60,910,50,25,Ferro Sur,D6
+W0057,Washer 10mm,1438,0,25,,B10
+CT0058,Cable tie 60W,1942,50,25,,C5
+ST0059,Silicone tube 5x60,1281,10,5,Tornillos Vega,D7
+DH0060,Door handle 60W,723,250,1,,B9
+SB0061,Shelf bracket M,2308,250,25,Bricomar,D1
+H0062,Hinge S,976,50,1,Luz Norte,D3
+DM0063,Dust mask 4x40,807,100,5,Pinturas Alba,C7
+PB0064,Paint brush L,1119,20,1,,A12
+TM0065,Tape measure 6x80,316,250,100,Luz Norte,D6
+TM0066,Tape measure M,1335,20,10,Pinturas Alba,A7
+EL0067,Extension lead S,"2,729",10,25,Luz Norte,A2
+CT0068,Cable tie 2m,1861,250,25,Bricomar,B7
+DH0069,Door handle 5x60,895,20,1,,A1
+DB0070,Drill bit S,66,50,5,Ferro Sur,C10
+HB0071,Hex bolt 5x60,1357,100,10,Tornillos Vega,D7
+LB0072,Light bulb L,1347,20,5,,D12
+SB0073,Shelf bracket 2m,1036,250,1,Pinturas Alba,D9
+WG0074,Work glove 6x80,703,100,1,Tornillos Vega,A6
+db0075,Drill bit 6x80,453,100,1,Pinturas Alba,D3
+LB0076,Light bulb 5x60,273,250,100,Bricomar,C11
+LB0077,Light bulb 2m,1481,20,5,,D8
+MT0078,Masking tape 6x80,80,10,10,Tornillos Vega,B3
+SB0079,Shelf bracket L,1339,0,1,Ferro Sur,C5
+DH0080,Door handle L,371,0,,Luz Norte,B10
+EL0081,Extension lead 5x60,257,20,100,Bricomar,C10
+WP0082,Wall plug 2m,1330,,25,Bricomar,D7
+WG0083,Work glove M,"1,792",0,1,Bricomar,D8
+P0084,Padlock 60W,1868,20,1,Ferro Sur,C6
+DB0085,Drill bit 6x80,567,100,100,Luz Norte,B10
+DM0086,Dust mask 6x80,1386,100,10,Bricomar,B12
+pb0087,Paint brush 60W,581,250,5,Bricomar,C7
+PB0088,Paint brush 4x40,"1,189",0,25,Tornillos Vega,B8
+ST0089,Silicone tube 60W,2056,20,100,Luz Norte,D9
+PB0090,Paint brush 5x60,1412,10,1,Ferro Sur,D4
+SD0091,Sanding disc L, 2080 ,20,1,,B11
+CT0092,Cable tie 2m,191,100,10,,A6
+HB0093,Hex bolt 4x40,1479,10,10,Tornillos Vega,D5
+TM0094,Tape measure S,989,250,1,Tornillos Vega,C1
+HB0095,Hex bolt M,1816,100,1,Ferro Sur,A7
+SD0096,Sanding disc S,405,50,1,Pinturas Alba,C1
+WP0097,Wall plug 10mm,396,10,100,Bricomar,D12
+PB0098,Paint brush 6x80,702,10,100,Tornillos Vega,B12
+WG0099,Work glove 2m,804,20,1,Ferro Sur,B2
+WS0100,Wood screw S,124,250,100,Bricomar,C2
+WG0101,Wood glue L,1148,10,10,Tornillos Vega,C8
+EL0102,Extension lead 60W,1884,10,10,Ferro Sur,A6
+W0103,Washer 60W,2040,100,5,Ferro Sur,C12
+WG0104,Work glove 12mm,200,250,5,Luz Norte,C4
+HB0105,Hex bolt S,2103,0,5,Ferro Sur,A5
+W0106,Washer 2m,709,100,100,Bricomar,B9
+W0107,Washer 10mm,501,50,1,Ferro Sur,A5
+ST0108,Silicone tube 2m,1387,0,1,Tornillos Vega,C8
+CT0109,Cable tie S,??,0,1,Ferro Sur,D8
+TM0110,Tape measure 60W,523,250,100,Luz Norte,C3
+HB0111,Hex bolt L,1630,100,25,Ferro Sur,A1
+MT0112,Masking tape L,1462,20,1,Bricomar,A8
+DM0113,Dust mask S,1929,100,100,Luz Norte,C11
+WS0114,Wood screw 6x80,1305,0,1,Luz Norte,D12
+DH0115,Door handle 10mm,1591,10,,Luz Norte,A8
+P0116,Padlock 10mm,1971,10,1,,C3
+DB0117,Drill bit 5x60,2044,100,10,Luz Norte,A4
+SB0118,Shelf bracket 6x80,2182,100,1,Tornillos Vega,C9
+SB0119,Shelf bracket S,2295,100,100,Luz Norte,A3
+ST0120,Silicone tube S,885,10,25,Luz Norte,B3
+WG0121,Wood glue 2m,569,20,100,Pinturas Alba,B10
+WS0122,Wood screw 12mm,1198,250,100,Ferro Sur,D8
+DH0123,Door handle L,139,250,1,Ferro Sur,A9
+HB0124,Hex bolt L,1084,10,10,Luz Norte,A1
+WP0125,Wall plug M,482,0,1,Ferro Sur,C6
+P0126,Padlock 5x60,845,100,1,Ferro Sur,C4
+LB0127,Light bulb 6x80,337,0,25,Luz Norte,B11
+PB0128,Paint brush 5x60,??,0,5,Tornillos Vega,A10
+W0129,Washer 60W, 522 ,10,1,Luz Norte,B9
+DB0130,Drill bit 12mm,12 boxes,0,1,Ferro Sur,D11
+WG0131,Wood glue S,845,10,100,,B3
+WP0132,Wall plug 12mm,322,0,1,,D9
+H0133,Hinge 2m,610,100,1,Bricomar,D4
+WG0134,Work glove 10mm,1596,250,5,Bricomar,A6
+WG0135,Work glove 12mm,"1,315",250,1,Bricomar,D12
+H0136,Hinge M,783,0,1,Bricomar,B8
+DM0137,Dust mask 5x60,614,100,1,Ferro Sur,A10
+PB0138,Paint brush 6x80,263,250,100,Pinturas Alba,B3
+WG0139,Work glove 2m,90,0,1,Luz Norte,A6
+ST0140,Silicone tube 60W,538,100,10,,D1
+WG0141,Work glove 5x60,1932,20,1,Bricomar,A6
+WP0142,Wall plug 2m,2180,10,1,Ferro Sur,B7
+SB0143,Shelf bracket 4x40,721,10,10,Ferro Sur,B2
+EL0144,Extension lead 2m,1875,0,1,Pinturas Alba,A6
+P0145,Padlock 12mm,143,250,5,Luz Norte,C6
+H0146,Hinge 5x60,827,0,1,Pinturas Alba,A9
+P0147,Padlock S,1601,100,1,Ferro Sur,B1
+SD0148,Sanding disc 6x80,1815,10,5,Bricomar,A2
+WS0149,Wood screw 12mm,1315,,100,Ferro Sur,B8
+W0150,Washer 2m,1943,10,100,Pinturas Alba,B9
+MT0151,Masking tape 4x40,2118,10,100,Pinturas Alba,B1
+DH0152,Door handle 12mm,550,100,1,Pinturas Alba,D8
+SB0153,Shelf bracket 6x80,1628,0,100,Bricomar,A10
+DM0154,Dust mask 10mm,248,250,10,Bricomar,A10
+SB0155,Shelf bracket L,1470,20,1,Luz Norte,B9
+EL0156,Extension lead L,1935,250,1,Ferro Sur,D7
+CT0157,Cable tie 12mm,286,20,25,Luz Norte,A1
+h0158,Hinge 10mm,886,250,25,Pinturas Alba,D9
+WP0159,Wall plug L,379,20,,Pinturas Alba,C8
+lb0160,Light bulb 12mm,978,250,100,Luz Norte,A5
+DM0161,Dust mask 4x40,2333,0,100,Tornillos Vega,B9
+HB0162,Hex bolt 12mm,2138,20,100,Pinturas Alba,A6
+DM0163,Dust mask 5x60,22,0,5,Bricomar,A8
+WP0164,Wall plug 60W,1161,50,1,Bricomar,B6
+SB0165,Shelf bracket 60W,348,50,5,Bricomar,D1
+WG0166,Wood glue 10mm,165,100,1,Ferro Sur,A11
+HB0167,Hex bolt 60W,2073,0,25,Tornillos Vega,B2
+ST0168,Silicone tube 60W,2037,10,100,Bricomar,B12
+W0169,Washer 60W,1207,50,1,,C6
+WS0170,Wood screw 2m,"1,993",100,1,Tornillos Vega,A3
+EL0171,Extension lead S,2191,0,25,Luz Norte,C11
+CT0172,Cable tie 4x40,1703,20,100,,C3
+DH0173,Door handle 12mm,697,50,100,Pinturas Alba,C4
+EL0174,Extension lead S,1053,20,1,Bricomar,A9
+H0175,Hinge 60W,30,50,10,Ferro Sur,D6
+SB0176,Shelf bracket M,313,100,1,Luz Norte,D4
+P0177,Padlock M,757,100,100,,C12
+ct0178,Cable tie 4x40,1564,250,1,Pinturas Alba,B7
+SB0179,Shelf bracket 10mm,824,250,1,Ferro Sur,C5
+LB0180,Light bulb 5x60,1371,100,25,Bricomar,D10
+pb0181,Paint brush M,1043,0,100,Ferro Sur,C4
+SB0182,Shelf bracket 60W,"2,769",50,1,Bricomar,C8
+SD0183,Sanding disc 5x60,2166,10,1,Tornillos Vega,C4
+ST0184,Silicone tube 2m,287,0,1,Bricomar,A1
+H0185,Hinge 2m,2189,20,1,Ferro Sur,A8
+st0186,Silicone tube 12mm,444,50,1,Bricomar,D1
+TM0187,Tape measure 5x60,1995,20,1,Ferro Sur,A10
+DB0188,Drill bit S,2377,100,25,Pinturas Alba,C12
+H0189,Hinge S,106,0,1,Ferro Sur,D1
+ST0190,Silicone tube M,1600,50,1,Ferro Sur,B2
+P0191,Padlock 6x80,1148,250,10,Ferro Sur,D5
+H0192,Hinge L,2263,20,25,Pinturas Alba,D8
+MT0193,Masking tape 60W,672,10,1,Pinturas Alba,D1
+EL0194,Extension lead 5x60,58,100,1,Tornillos Vega,B2
+WP0195,Wall plug 2m,1687,250,10,Luz Norte,D2
+,Wood glue 2m,1313,250,10,Luz Norte,C4
+WG0197,Work glove 5x60,"1,472",20,1,Pinturas Alba,C1
+CT0198,Cable tie L,1859,250,100,,D4
+H0199,Hinge 10mm,276,10,1,Tornillos Vega,B6
+DH0200,Door handle 12mm,407,50,25,,C2
+CT0201,Cable tie 5x60,426,20,1,Ferro Sur,D10
+CT0202,Cable tie 60W,2220,250,100,Ferro Sur,A5
+W0203,Washer M,1948,100,25,Tornillos Vega,C6
+WG0204,Wood glue L,2031,50,,Luz Norte,C10
+SB0205,Shelf bracket M,614,20,1,Bricomar,C3
+SB0206,Shelf bracket 60W,660,20,5,Bricomar,C10
+TM0207,Tape measure 5x60,688,10,5,Bricomar,B2
+WP0208,Wall plug 2m,19,0,1,Luz Norte,C9
+TM0209,Tape measure 10mm,539,250,25,Bricomar,C6
+P0210,Padlock S,1597,250,1,,A6
+MT0211,Masking tape S,1328,0,1,Ferro Sur,C11
+ST0212,Silicone tube 10mm,1529,20,10,Ferro Sur,B3
+sd0213,Sanding disc 4x40,1597,250,10,Tornillos Vega,A6
+CT0214,Cable tie 2m,1508,10,25,Ferro Sur,B7
+MT0215,Masking tape 10mm,16,0,,,A7
+DM0216,Dust mask 12mm,1016,20,10,Luz Norte,A7
+LB0217,Light bulb 60W,1143,50,1,Pinturas Alba,B4
+,Hex bolt 10mm,268,10,5,Pinturas Alba,A2
+LB0219,Light bulb 6x80,243,20,25,Bricomar,C2
+WG0220,Work glove 6x80,1200,20,10,,B8
+W0221,Washer 10mm,1122,50,100,,C11
+SB0222,Shelf bracket 4x40,1161,50,25,,D2
+MT0223,Masking tape 10mm,427,0,5,Tornillos Vega,A8
+ST0224,Silicone tube L,135,100,5,Bricomar,A7
+WG0225,Work glove L,1892,20,5,Pinturas Alba,C9
+WP0226,Wall plug S,"2,404",0,25,Luz Norte,A3
+EL0227,Extension lead 60W,850,,1,Tornillos Vega,A4
+H0228,Hinge 60W,1912,20,25,Ferro Sur,D4
+EL0229,Extension lead 6x80,873,250,25,Ferro Sur,B1
+P0230,Padlock S,2203,,100,Tornillos Vega,D7
+EL0231,Extension lead 2m,769,10,25,,B3
+P0232,Padlock 2m,1306,50,5,,B8
+HB0233,Hex bolt 6x80,395,0,1,Ferro Sur,D4
+MT0234,Masking tape 6x80,2121,250,1,Tornillos Vega,A2
+WP0235,Wall plug L,1129,0,5,,C7
+WP0236,Wall plug 6x80, 2188 ,10,1,Bricomar,D11
+HB0237,Hex bolt M,772,100,100,Luz Norte,A4
+EL0238,Extension lead M,813,0,10,,A4
+WS0239,Wood screw 2m,1687,20,5,Tornillos Vega,B7
+SD0240,Sanding disc 60W,2063,100,5,Pinturas Alba,D10
+SD0037,Sanding disc L,23,100,25,,C8
+ST0120,Silicone tube S,885,10,25,Luz Norte,B3
