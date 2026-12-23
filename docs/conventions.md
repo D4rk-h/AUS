@@ -65,7 +65,7 @@ before `PATH` is usable, so it has shell builtins and nothing else, and there is
 no cheap builtin-only UTF-8 validation; the extglob approach was considered and
 rejected because a pathological match in the hook that runs at every session
 start would replace a quiet drop with a hang, which is worse. It is disclosed in
-the README under "The three hooks" instead of being fixed, and that disclosure is
+`docs/reference.md` under "The three hooks" instead of being fixed, and that disclosure is
 the compensating control. Byte-cap truncation does not cause it: a cut landing
 inside a multi-byte character is walked back to a character boundary.
 
@@ -97,7 +97,7 @@ rule only when the alternative risks hanging or crashing the session.
   one thing conftest cannot hand it. Repository paths come from conftest.
 - **The hooks' own caps** (`MAX_LINES`, `MAX_BYTES` in `hooks/session-start`) stay
   in the hook, because it may not have an interpreter to read JSON with. The
-  README states both figures and a test asserts the README and the hook agree.
+  `docs/reference.md` states both figures and a test asserts that it and the hook agree.
 
 ## The one shared exempt set
 
@@ -117,7 +117,7 @@ The literal is **duplicated** in exactly two places, `EXEMPT_PATHS` in
 `hooks/aus_hooks/nudge.py` and `KB_PATHS` in `eval/context_economy.py`, each with
 a comment naming the other. A single shared module would have to be importable
 from `hooks/` (which is only on `sys.path` through the hook wrapper) and from
-`eval/` (which must import standalone, as the README tells users to do), so
+`eval/` (which must import standalone, as `docs/results.md` tells users to do), so
 neither can import the other without breaking a documented entry point. A test
 asserts the two are equal, and that each file names its duplicate.
 

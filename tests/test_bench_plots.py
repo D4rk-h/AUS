@@ -75,7 +75,7 @@ def test_the_later_check_comes_from_the_document():
         later_check("no table")
 
 
-@pytest.mark.parametrize("page", [REPO_ROOT / "README.md", BENCH_README, RESULT_FILE], ids=lambda p: p.name)
+@pytest.mark.parametrize("page", [REPO_ROOT / "docs" / "results.md", BENCH_README, RESULT_FILE], ids=lambda p: p.name)
 def test_each_page_shows_every_plot(page, drawn):
     links = re.findall(r"!\[[^\]]+\]\(([^)]+\.svg)\)", page.read_text(encoding="utf-8"))
     shown = {(page.parent / x).resolve() for x in links}

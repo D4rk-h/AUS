@@ -34,8 +34,8 @@ def test_notice_says_the_bootstrap_only_offers_graphify():
     assert "installed as an external dependency by the AUS bootstrap" not in text
     assert "/aus-bootstrap checks for it and offers to run that command" in text
     assert "only after the user agrees" in text
-    # And the README already says the user installs it; the two must not disagree.
-    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    # And the reference already says the user installs it; the two must not disagree.
+    readme = (REPO_ROOT / "docs" / "reference.md").read_text(encoding="utf-8")
     assert "you install yourself with `pip install graphifyy`" in readme
 
 

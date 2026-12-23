@@ -111,7 +111,7 @@ that keeps the brief writer from seeing the answer.
 
 ## The free replay: compacting earlier
 
-`python -m bench.replay` runs no model. It takes the context of every call of one recorded session and works out what an earlier compaction would have saved, for several sizes. The main README explains the result and its limits.
+`python -m bench.replay` runs no model. It takes the context of every call of one recorded session and works out what an earlier compaction would have saved, for several sizes. [`docs/results.md`](../docs/results.md) explains the result and its limits.
 
 ![Total input tokens of the same session by compaction size: 10.0M as recorded, 5.4M at 120K, simulated](early_compaction/plots/total-input.svg)
 

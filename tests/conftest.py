@@ -13,6 +13,8 @@ SKILLS_DIR = REPO_ROOT / "skills"
 COMMANDS_DIR = REPO_ROOT / "commands"
 BASELINE_PATH = REPO_ROOT / "eval" / "baseline.json"
 README_PATH = REPO_ROOT / "README.md"
+# The detail lives here; the README only summarises it.
+DOC_PATHS = [REPO_ROOT / "docs" / n for n in ("guard.md", "results.md", "reference.md")]
 
 _HOOK_DIR = REPO_ROOT / "hooks" / "aus_hooks"
 HOOK_MODULES = sorted(_HOOK_DIR.glob("*.py")) if _HOOK_DIR.is_dir() else []

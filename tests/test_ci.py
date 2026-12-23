@@ -1,4 +1,4 @@
-"""The build the README calls a build gate.
+"""The build docs/reference.md calls a build gate.
 
 Before this existed, `.github/` did not, nothing ran `scripts/run-tests`
 automatically, and spec §11.2 and §11.6 both said "fails the build" with no
@@ -7,7 +7,7 @@ build to fail -- which is the enforcement model C3 says does not work.
 
 import yaml
 
-from conftest import README_PATH, REPO_ROOT
+from conftest import REPO_ROOT
 
 WORKFLOW = REPO_ROOT / ".github" / "workflows" / "tests.yml"
 
@@ -49,9 +49,9 @@ def test_it_runs_the_whole_suite_through_one_script():
 
 
 def test_the_readme_claim_of_a_build_gate_points_at_a_real_build():
-    t = README_PATH.read_text(encoding="utf-8")
+    t = (REPO_ROOT / "docs" / "reference.md").read_text(encoding="utf-8")
     assert "build gate" in t
-    assert ".github/workflows/tests.yml" in t, "the README claims a gate without naming the build"
+    assert ".github/workflows/tests.yml" in t, "the reference claims a gate without naming the build"
 
 
 def test_ci_checks_out_the_full_history():

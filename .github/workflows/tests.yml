@@ -1,6 +1,6 @@
 name: tests
 
-# The README calls the budget tests a build gate. This is the build.
+# docs/reference.md calls the budget tests a build gate. This is the build.
 on:
   push:
   pull_request:

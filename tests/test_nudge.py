@@ -150,9 +150,9 @@ def test_denial_reason_identifies_aus_and_points_at_the_off_switch(graph):
     out = decide({"session_id": "s1", "tool_name": "Read", "tool_input": {"file_path": "src/app.py"}})
     reason = out["hookSpecificOutput"]["permissionDecisionReason"]
     assert reason.startswith("[AUS]")
-    assert "README" in reason
-    # The README section the reason sends the reader to has to exist.
-    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "docs/reference.md" in reason
+    # The section the reason sends the reader to has to exist.
+    readme = (REPO_ROOT / "docs" / "reference.md").read_text(encoding="utf-8")
     assert "## The three hooks" in readme
     assert "How to switch a hook off" in readme
 
