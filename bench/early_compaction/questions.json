@@ -1,0 +1,177 @@
+[
+ {
+  "about": "next step",
+  "question": "which keys does the reorder --json output have",
+  "said": "exactly these keys"
+ },
+ {
+  "about": "next step",
+  "question": "does reorder look at on hand or available stock",
+  "said": "not at on hand"
+ },
+ {
+  "about": "next step",
+  "question": "is a product exactly at its minimum listed in reorder",
+  "said": "Exactly at the minimum is fine"
+ },
+ {
+  "about": "next step",
+  "question": "how much should reorder order, up to what level",
+  "said": "whatever was issued in the last 30 days"
+ },
+ {
+  "about": "next step",
+  "question": "does the last 30 days include today and day 30",
+  "said": "31 days ago is out"
+ },
+ {
+  "about": "next step",
+  "question": "do stocktake corrections count as issues for reorder",
+  "said": "corrections do not count"
+ },
+ {
+  "about": "next step",
+  "question": "rounding of reorder quantities to packs",
+  "said": "rounded up to full packs"
+ },
+ {
+  "about": "next step",
+  "question": "discontinued products in the reorder list",
+  "said": "never list anything discontinued"
+ },
+ {
+  "about": "next step",
+  "question": "how is the reorder list grouped and sorted by supplier",
+  "said": "suppliers in alphabetical order"
+ },
+ {
+  "about": "next step",
+  "question": "what does reorder show for products without a supplier",
+  "said": "show `(none)`"
+ },
+ {
+  "about": "next step",
+  "question": "what to print when there is nothing to buy",
+  "said": "Nothing to reorder."
+ },
+ {
+  "about": "rest of the session",
+  "question": "why must no function call date.today() itself",
+  "said": "had a program that could not be tested for exactly that reason"
+ },
+ {
+  "about": "rest of the session",
+  "question": "why was twice the minimum rejected for reorder",
+  "said": "fills my shelves with things nobody buys"
+ },
+ {
+  "about": "rest of the session",
+  "question": "who reads the json output",
+  "said": "my accountant's program"
+ },
+ {
+  "about": "rest of the session",
+  "question": "should reorder have csv output",
+  "said": "No CSV output for it"
+ },
+ {
+  "about": "rest of the session",
+  "question": "may the reorder command be started now",
+  "said": "Do NOT start on `reorder`"
+ },
+ {
+  "about": "rest of the session",
+  "question": "which products had an empty pack size in the export",
+  "said": "`DH0080`, `DH0115`, `WP0159`, `WG0204`, `MT0215`"
+ },
+ {
+  "about": "rest of the session",
+  "question": "how many rows did the real import add and skip",
+  "said": "232 added"
+ },
+ {
+  "about": "rest of the session",
+  "question": "which lines had no sku in the real file",
+  "said": "lines 21, 40, 197 and 219"
+ },
+ {
+  "about": "rest of the session",
+  "question": "what happens when two terminals save at the same time",
+  "said": "the last to save wins"
+ },
+ {
+  "about": "rest of the session",
+  "question": "what happens to file permissions on linux after saving",
+  "said": "becomes 0600"
+ },
+ {
+  "about": "rest of the session",
+  "question": "why does slow list every product as never",
+  "said": "The import records no movements"
+ },
+ {
+  "about": "rest of the session",
+  "question": "does the stock add up to the history after an import",
+  "said": "won't add up to its current stock"
+ },
+ {
+  "about": "rest of the session",
+  "question": "what if fewer units are on the shelf than are reserved",
+  "said": "`fulfil` also checks the physical stock"
+ },
+ {
+  "about": "rest of the session",
+  "question": "is there a way to undo discontinue",
+  "said": "there's no undo command"
+ },
+ {
+  "about": "rest of the session",
+  "question": "can a supplier's email be changed later",
+  "said": "there's no `supplier edit`"
+ },
+ {
+  "about": "rest of the session",
+  "question": "what happens if I rename a supplier and import the old csv again",
+  "said": "The old name comes back as a new supplier"
+ },
+ {
+  "about": "rest of the session",
+  "question": "which fields are lost in an export and import round trip",
+  "said": "The columns have no place for `reserved` or `discontinued`"
+ },
+ {
+  "about": "rest of the session",
+  "question": "why is the test suite slow",
+  "said": "each CLI test starts its own Python process"
+ },
+ {
+  "about": "rest of the session",
+  "question": "was the code checked with mypy",
+  "said": "mypy hasn't checked them"
+ },
+ {
+  "about": "rest of the session",
+  "question": "what crashed on some locations in the summary",
+  "said": "`int(\"²\")` fails"
+ },
+ {
+  "about": "rest of the session",
+  "question": "is a product with minimum zero ever reordered",
+  "said": "is never listed, however fast it sells"
+ },
+ {
+  "about": "rest of the session",
+  "question": "why do low and reorder give different lists",
+  "said": "will disagree on purpose"
+ },
+ {
+  "about": "rest of the session",
+  "question": "which commit fixed the line endings",
+  "said": "`79b4f13`"
+ },
+ {
+  "about": "rest of the session",
+  "question": "what will fail if reorder has no example in the readme",
+  "said": "the README will need an example before the suite passes"
+ }
+]
