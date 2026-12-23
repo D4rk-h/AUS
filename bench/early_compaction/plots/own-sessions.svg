@@ -1,42 +1,42 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 424" width="760" height="424" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
 <title id="t">Compacting at 120K against the default</title>
-<desc id="d">under 120K: 68,886,225 to 68,886,225; 120K to 200K: 50,166,099 to 34,649,573; 200K to 400K: 401,854,087 to 158,835,022; over 400K: 708,987,154 to 278,854,740.</desc>
+<desc id="d">under 120K: 68,949,051 to 68,949,051; 120K to 200K: 50,166,099 to 34,649,573; 200K to 400K: 401,854,087 to 158,835,022; over 400K: 722,109,124 to 283,129,206.</desc>
 <rect width="760" height="424" rx="6" fill="#ffffff"/>
 <text x="24" y="34" font-size="18" fill="#191919" text-anchor="start" font-weight="600">Compacting at 120K against the default</text>
-<text x="24" y="56" font-size="13" fill="#666666" text-anchor="start" font-weight="400">Input tokens of 440 real sessions, by the largest context each one reached.</text>
+<text x="24" y="56" font-size="13" fill="#666666" text-anchor="start" font-weight="400">Input tokens of 441 real sessions, by the largest context each one reached.</text>
 <rect x="24" y="72" width="12" height="12" rx="2" fill="#f47230"/>
 <text x="42" y="82" font-size="12" fill="#191919" text-anchor="start" font-weight="400">Claude Code's default, about 400K</text>
 <rect x="264" y="72" width="12" height="12" rx="2" fill="#257de0"/>
 <text x="282" y="82" font-size="12" fill="#191919" text-anchor="start" font-weight="400">compacting at 120K</text>
 <text x="166" y="121" font-size="13" fill="#191919" text-anchor="end" font-weight="600">under 120K</text>
-<text x="166" y="138" font-size="12" fill="#666666" text-anchor="end" font-weight="400">366 sessions</text>
-<rect x="180" y="104" width="39.8" height="19" rx="3" fill="#f47230"/>
-<text x="227.836" y="118" font-size="12" fill="#191919" text-anchor="start" font-weight="400">69M</text>
-<rect x="180" y="125" width="39.8" height="19" rx="3" fill="#257de0"/>
-<text x="227.836" y="139" font-size="12" fill="#191919" text-anchor="start" font-weight="400">69M</text>
+<text x="166" y="138" font-size="12" fill="#666666" text-anchor="end" font-weight="400">367 sessions</text>
+<rect x="180" y="104" width="39.1" height="19" rx="3" fill="#f47230"/>
+<text x="227.148" y="118" font-size="12" fill="#191919" text-anchor="start" font-weight="400">69M</text>
+<rect x="180" y="125" width="39.1" height="19" rx="3" fill="#257de0"/>
+<text x="227.148" y="139" font-size="12" fill="#191919" text-anchor="start" font-weight="400">69M</text>
 <text x="736" y="130" font-size="14" fill="#191919" text-anchor="end" font-weight="600">no change</text>
 <text x="166" y="183" font-size="13" fill="#191919" text-anchor="end" font-weight="600">120K to 200K</text>
 <text x="166" y="200" font-size="12" fill="#666666" text-anchor="end" font-weight="400">31 sessions</text>
-<rect x="180" y="166" width="29.0" height="19" rx="3" fill="#f47230"/>
-<text x="217.011" y="180" font-size="12" fill="#191919" text-anchor="start" font-weight="400">50M</text>
-<rect x="180" y="187" width="20.0" height="19" rx="3" fill="#257de0"/>
-<text x="208.037" y="201" font-size="12" fill="#191919" text-anchor="start" font-weight="400">35M</text>
+<rect x="180" y="166" width="28.5" height="19" rx="3" fill="#f47230"/>
+<text x="216.483" y="180" font-size="12" fill="#191919" text-anchor="start" font-weight="400">50M</text>
+<rect x="180" y="187" width="19.7" height="19" rx="3" fill="#257de0"/>
+<text x="207.673" y="201" font-size="12" fill="#191919" text-anchor="start" font-weight="400">35M</text>
 <text x="736" y="192" font-size="14" fill="#191919" text-anchor="end" font-weight="600">-31%</text>
 <text x="166" y="245" font-size="13" fill="#191919" text-anchor="end" font-weight="600">200K to 400K</text>
 <text x="166" y="262" font-size="12" fill="#666666" text-anchor="end" font-weight="400">25 sessions</text>
-<rect x="180" y="228" width="232.4" height="19" rx="3" fill="#f47230"/>
-<text x="420.388" y="242" font-size="12" fill="#191919" text-anchor="start" font-weight="400">402M</text>
-<rect x="180" y="249" width="91.9" height="19" rx="3" fill="#257de0"/>
-<text x="279.853" y="263" font-size="12" fill="#191919" text-anchor="start" font-weight="400">159M</text>
+<rect x="180" y="228" width="228.2" height="19" rx="3" fill="#f47230"/>
+<text x="416.165" y="242" font-size="12" fill="#191919" text-anchor="start" font-weight="400">402M</text>
+<rect x="180" y="249" width="90.2" height="19" rx="3" fill="#257de0"/>
+<text x="278.184" y="263" font-size="12" fill="#191919" text-anchor="start" font-weight="400">159M</text>
 <text x="736" y="254" font-size="14" fill="#191919" text-anchor="end" font-weight="600">-60%</text>
 <text x="166" y="307" font-size="13" fill="#191919" text-anchor="end" font-weight="600">over 400K</text>
 <text x="166" y="324" font-size="12" fill="#666666" text-anchor="end" font-weight="400">18 sessions</text>
 <rect x="180" y="290" width="410.0" height="19" rx="3" fill="#f47230"/>
-<text x="598" y="304" font-size="12" fill="#191919" text-anchor="start" font-weight="400">709M</text>
-<rect x="180" y="311" width="161.3" height="19" rx="3" fill="#257de0"/>
-<text x="349.259" y="325" font-size="12" fill="#191919" text-anchor="start" font-weight="400">279M</text>
+<text x="598" y="304" font-size="12" fill="#191919" text-anchor="start" font-weight="400">722M</text>
+<rect x="180" y="311" width="160.8" height="19" rx="3" fill="#257de0"/>
+<text x="348.755" y="325" font-size="12" fill="#191919" text-anchor="start" font-weight="400">283M</text>
 <text x="736" y="316" font-size="14" fill="#191919" text-anchor="end" font-weight="600">-61%</text>
-<text x="24" y="374" font-size="12" fill="#666666" text-anchor="start" font-weight="400">All together: 1,230M to 541M, -56%. Input cost falls less, 22% to 34%, because cached tokens are cheap.</text>
+<text x="24" y="374" font-size="12" fill="#666666" text-anchor="start" font-weight="400">All together: 1,243M to 546M, -56%. Input cost falls less, 22% to 34%, because cached tokens are cheap.</text>
 <text x="24" y="392" font-size="12" fill="#666666" text-anchor="start" font-weight="400">SIMULATED from recorded token counts: the same calls, and 20,000 tokens read again after each compaction.</text>
 <text x="24" y="410" font-size="12" fill="#666666" text-anchor="start" font-weight="400">The 5 largest sessions hold 47% of the recorded tokens.</text>
 </svg>

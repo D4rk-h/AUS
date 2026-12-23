@@ -1,0 +1,121 @@
+{
+ "about": "Totals over the real compactions of AUS's author, 2026-12-24, published with their permission. Made with `python -m bench.kept FILE.json`. No text, names or projects.",
+ "compactions": 31,
+ "measured": 21,
+ "facts": 1341,
+ "facts_used_again": 351,
+ "all_in_summary": {
+  "mean": 0.499,
+  "ci95": [
+   0.422,
+   0.575
+  ],
+  "quartiles": [
+   0.3,
+   0.529,
+   0.676
+  ]
+ },
+ "summary": {
+  "mean": 0.638,
+  "ci95": [
+   0.562,
+   0.716
+  ],
+  "quartiles": [
+   0.536,
+   0.667,
+   0.728
+  ]
+ },
+ "recall": {
+  "mean": 0.665,
+  "ci95": [
+   0.57,
+   0.762
+  ],
+  "quartiles": [
+   0.483,
+   0.6,
+   0.944
+  ]
+ },
+ "either": {
+  "mean": 0.877,
+  "ci95": [
+   0.813,
+   0.935
+  ],
+  "quartiles": [
+   0.775,
+   0.944,
+   1.0
+  ]
+ },
+ "either_by_luck": {
+  "mean": 0.71,
+  "ci95": [
+   0.645,
+   0.78
+  ],
+  "quartiles": [
+   0.577,
+   0.7,
+   0.817
+  ]
+ },
+ "tokens_before": 374578,
+ "tokens_after": 68427,
+ "times_smaller": 5.5,
+ "before_the_fix": {
+  "about": "The same measure when recall searched written text only (commit b437100).",
+  "summary": {
+   "mean": 0.641,
+   "ci95": [
+    0.565,
+    0.719
+   ],
+   "quartiles": [
+    0.575,
+    0.667,
+    0.728
+   ]
+  },
+  "recall": {
+   "mean": 0.172,
+   "ci95": [
+    0.114,
+    0.235
+   ],
+   "quartiles": [
+    0.067,
+    0.158,
+    0.278
+   ]
+  },
+  "either": {
+   "mean": 0.668,
+   "ci95": [
+    0.607,
+    0.734
+   ],
+   "quartiles": [
+    0.589,
+    0.667,
+    0.742
+   ]
+  },
+  "either_by_luck": {
+   "mean": 0.656,
+   "ci95": [
+    0.588,
+    0.729
+   ],
+   "quartiles": [
+    0.575,
+    0.667,
+    0.728
+   ]
+  }
+ }
+}
