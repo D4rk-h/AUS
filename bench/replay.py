@@ -1,7 +1,7 @@
 """What would an earlier compaction have saved? Replay recorded sessions; no model runs.
 
-    python -m bench.replay          print the published replay and draw its plots
-    python -m bench.replay --mine   the same sums over your own sessions, printed only
+    python -m bench.replay                    print the published results and draw their plots
+    python -m bench.replay --mine [FILE.svg]  the same sums over your own sessions, and a plot of them
 
 Every model call processes the whole context again, so the input tokens of a session are
 the sum of its context over its calls. The replay takes the context of each recorded call
@@ -10,7 +10,11 @@ and lowers it, from the first call after the window is reached, by what a compac
 It is a SIMULATION. It assumes that the session would have made the same calls afterwards,
 and it cannot see whether the work would have been as good. What Claude reads again after
 compacting is unknown, so every figure is given for a range of it (REREAD).
-`--mine` reads only the token counters of your transcripts, and sends and saves nothing.
+`--mine` reads only the token counters of your transcripts. It sends nothing, and saves only the plot.
+
+What a compaction loses is MEASURED, not simulated: 35 questions about the recorded
+conversation against the summary that the real /compact wrote and
+against what `recall` finds.
 """
 
 import json
@@ -19,7 +23,9 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from bench.plots import _BG, _GRID, _INK, _MUTED, _W, _svg, _text
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "hooks"))
+from aus_hooks import recall  # noqa: E402
+from bench.plots import _BG, _EMPTY, _GRID, _INK, _MUTED, _W, _svg, _text  # noqa: E402
 
 HERE = Path(__file__).resolve().parent / "early_compaction"
 WINDOWS = (100_000, 120_000, 150_000, 200_000)
@@ -151,9 +157,111 @@ def _total_plot(rows: list[dict]) -> str:
     return _svg("What compacting earlier would have saved", "; ".join(said) + ".", bottom + 84, body)
 
 
+def by_length(contexts: list[int], ends: list[int], c: Compaction) -> list[dict]:
+    """The same session, had it ended after each user turn: its size, and the share of input saved."""
+    out = []
+    for end in ends:
+        part = contexts[:end]
+        saved = [1 - replay(part, RECOMMENDED, r, c).tokens / sum(part) for r in REREAD]
+        out.append({"size": part[-1], "saved": saved})
+    return out
+
+
+def _length_plot(rows: list[dict]) -> str:
+    left, right, top, bottom, end = 80, 700, 100, 330, 300_000
+    x, y = lambda v: left + (right - left) * v / end, lambda s: bottom - (bottom - top) * s / 0.6
+    body = [_text(24, 56, "Input tokens saved by compacting at 120K, had the session ended after each of its nine turns.", fill=_MUTED)]
+    for s in (0, 0.2, 0.4, 0.6):
+        body += [f'<line x1="{left}" x2="{right}" y1="{y(s):.1f}" y2="{y(s):.1f}" stroke="{_GRID}"/>', _text(left - 10, y(s) + 4, f"{s:.0%}", 12, _MUTED, "end")]
+    for v in range(0, end + 1, 50_000):
+        body.append(_text(round(x(v), 1), bottom + 20, f"{v // 1000}K" if v else "0", 12, _MUTED, "middle"))
+    body += [f'<line x1="{x(RECOMMENDED):.1f}" x2="{x(RECOMMENDED):.1f}" y1="{top}" y2="{bottom}" stroke="{_MUTED}" stroke-dasharray="4 4"/>',
+             _text(x(RECOMMENDED) - 8, top + 12, "never compacts: saves nothing", 12, _MUTED, "end")]
+    band = [f"{x(r['size']):.1f},{y(r['saved'][0]):.1f}" for r in rows] + [f"{x(r['size']):.1f},{y(r['saved'][-1]):.1f}" for r in reversed(rows)]
+    line = " ".join(f"{x(r['size']):.1f},{y(r['saved'][1]):.1f}" for r in rows)
+    body += [f'<polygon points="{" ".join(band)}" fill="{_AFTER}" fill-opacity="0.15"/>', f'<polyline points="{line}" fill="none" stroke="{_AFTER}" stroke-width="2"/>']
+    body += [f'<circle cx="{x(r["size"]):.1f}" cy="{y(r["saved"][1]):.1f}" r="4.5" fill="{_AFTER}" stroke="{_BG}" stroke-width="1.5"/>' for r in rows]
+    last = rows[-1]
+    body += [_text(x(last["size"]), y(last["saved"][1]) - 14, f"{last['saved'][1]:.0%}", 14, weight=600, anchor="middle"),
+             _text((left + right) / 2, bottom + 42, "context when the session ends", 12, _MUTED, "middle")]
+    for i, note in enumerate(("SIMULATED from one recorded session. The line assumes 20,000 tokens read again after each compaction;",
+                              "the band runs from none (top) to 40,000 (bottom).")):
+        body.append(_text(24, bottom + 74 + 18 * i, note, 12, _MUTED))
+    return _svg("The longer the session, the more it saves", "; ".join(f"{r['size']:,} tokens: {r['saved'][1]:.0%}" for r in rows) + ".", bottom + 106, body)
+
+
+def kept() -> dict:
+    """Per question: is the answer in the real summary, and does `recall` find it."""
+    questions = json.loads((HERE / "questions.json").read_text(encoding="utf-8"))
+    quotes = json.loads((HERE / "judged.json").read_text(encoding="utf-8"))["quotes"]
+    items = recall.passages(HERE / "conversation.jsonl")
+    printed = [recall.render(recall.search(items, q["question"])) for q in questions]
+    return {"questions": questions, "summary": [bool(q) for q in quotes],
+            "recall": [q["said"] in out for q, out in zip(questions, printed)],
+            "recall_chars": round(sum(map(len, printed)) / len(printed))}
+
+
+def _kept_plot(k: dict, contexts: list[int], c: Compaction) -> str:
+    n, first = len(k["questions"]), sum(q["about"] == "next step" for q in k["questions"])
+    both = [a or b for a, b in zip(k["summary"], k["recall"])]
+    rows = (("Whole conversation", f"{contexts[-1]:,} tokens in context", [True] * n, _BEFORE),
+            ("/compact summary", f"{c.after:,} tokens in context", k["summary"], _AFTER),
+            ("Summary + recall", f"plus about {round(k['recall_chars'] / 4, -2):.0f} per search", both, _AFTER))
+    left, step = 206, 13.2
+    body = [_text(24, 56, f"{n} questions about what was said. A filled square is an answer that can still be found.", fill=_MUTED),
+            _text(left, 88, "about the next step", 12, _MUTED), _text(left + step * first + 8, 88, "about the rest of the session", 12, _MUTED)]
+    said = []
+    for i, (name, cost, good, color) in enumerate(rows):
+        y = 100 + 54 * i
+        body += [_text(24, y + 13, name, 14, weight=600), _text(24, y + 30, cost, 12, _MUTED), _text(_W - 24, y + 18, f"{sum(good)} of {n}", 14, weight=600, anchor="end")]
+        body += [f'<rect x="{left + step * j + (8 if j >= first else 0):.1f}" y="{y + 2}" width="11" height="22" rx="2" fill="{color if g else _EMPTY}"/>' for j, g in enumerate(good)]
+        said.append(f"{name}: {sum(good)} of {n}")
+    y = 100 + 54 * len(rows) + 14
+    for i, note in enumerate(("MEASURED on one session with a real /compact. The Claude agent that works on AUS wrote the questions, 24 of them before looking,",
+                              "and judged the summary. It shows whether the answer is there, not whether Claude would look for it.")):
+        body.append(_text(24, y + 18 * i, note, 12, _MUTED))
+    return _svg("What is left after compacting", "; ".join(said) + ".", y + 32, body)
+
+
+BUCKETS = ((0, 120_000, "under 120K"), (120_000, 200_000, "120K to 200K"), (200_000, 400_000, "200K to 400K"), (400_000, 10**9, "over 400K"))
+
+
+def buckets(sessions: list[list[int]], c: Compaction) -> list[dict]:
+    out = []
+    for low, high, name in BUCKETS:
+        group = [s for s in sessions if low <= max(s) < high]
+        out.append({"name": name, "sessions": len(group), "before": sum(map(sum, group)),
+                    "after": sum(replay(s, RECOMMENDED, REREAD[1], c).tokens for s in group)})
+    return out
+
+
+def _mine_plot(rows: list[dict]) -> str:
+    left, right, end = 180, 590, max(r["before"] for r in rows) or 1
+    w = lambda v: (right - left) * v / end
+    show = lambda v: f"{v / 1e6:,.0f}M" if v >= 1e7 else f"{v / 1e6:.1f}M"
+    before, after = sum(r["before"] for r in rows), sum(r["after"] for r in rows)
+    body = [_text(24, 56, f"Input tokens of {sum(r['sessions'] for r in rows)} recorded sessions, by the largest context each one reached.", fill=_MUTED)]
+    for i, (color, label) in enumerate(((_BEFORE, "as recorded"), (_AFTER, "compacting at 120K, simulated"))):
+        body += [f'<rect x="{24 + 120 * i}" y="72" width="12" height="12" rx="2" fill="{color}"/>', _text(42 + 120 * i, 82, label, 12)]
+    for i, r in enumerate(rows):
+        y = 104 + 62 * i
+        body += [_text(left - 14, y + 17, r["name"], anchor="end", weight=600), _text(left - 14, y + 34, f"{r['sessions']} sessions", 12, _MUTED, "end")]
+        for j, (v, color) in enumerate(((r["before"], _BEFORE), (r["after"], _AFTER))):
+            body += [f'<rect x="{left}" y="{y + 21 * j}" width="{max(w(v), 1):.1f}" height="19" rx="3" fill="{color}"/>', _text(left + w(v) + 8, y + 21 * j + 14, show(v), 12)]
+        change = 100 * r["after"] / r["before"] - 100 if r["before"] else 0
+        body.append(_text(_W - 24, y + 26, f"{change:+.0f}%" if round(change) else "no change", 14, weight=600, anchor="end"))
+    y = 104 + 62 * len(rows) + 22
+    for i, note in enumerate((f"All together: {show(before)} to {show(after)}, {100 * after / before - 100:+.0f}%. Blue is SIMULATED: the same calls, and 20,000 tokens read again",
+                              "after each compaction. Tokens are not price: cached tokens cost a tenth, so money falls less.")):
+        body.append(_text(24, y + 18 * i, note, 12, _MUTED))
+    return _svg("Where the tokens of real sessions go", "; ".join(f"{r['name']}: {r['before']:,} to {r['after']:,}" for r in rows) + ".", y + 32, body)
+
+
 def draw() -> dict[str, str]:
     contexts, c = load()
-    return {"context-per-call.svg": _context_plot(contexts, c), "total-input.svg": _total_plot(table([contexts], c))}
+    ends = json.loads((HERE / "session.json").read_text(encoding="utf-8"))["turn_ends"]
+    return {"savings-by-length.svg": _length_plot(by_length(contexts, ends, c)), "what-is-kept.svg": _kept_plot(kept(), contexts, c),
+            "context-per-call.svg": _context_plot(contexts, c), "total-input.svg": _total_plot(table([contexts], c))}
 
 
 def my_sessions(root: Path) -> list[list[int]]:
@@ -185,7 +293,7 @@ def my_sessions(root: Path) -> list[list[int]]:
 
 def main(args: list[str]) -> int:
     contexts, c = load()
-    if args == ["--mine"]:
+    if args[:1] == ["--mine"] and len(args) <= 2:
         mine = my_sessions(Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects")
         if not mine:
             print("no recorded sessions found")
@@ -193,6 +301,9 @@ def main(args: list[str]) -> int:
         long = [s for s in mine if max(s) > RECOMMENDED]
         print(f"{len(mine)} sessions, {len(long)} of them over {RECOMMENDED:,} tokens of context; the largest reached {max(map(max, mine)):,}.\n")
         print(render(table(mine, c)))
+        if len(args) == 2:
+            Path(args[1]).write_bytes(_mine_plot(buckets(mine, c)).encode("utf-8"))
+            print(f"\nplot: {args[1]}")
         return 0
     if args:
         print(__doc__)
@@ -201,6 +312,10 @@ def main(args: list[str]) -> int:
     for name, svg in draw().items():
         (HERE / "plots" / name).write_bytes(svg.encode("utf-8"))
     print(render(table([contexts], c)))
+    k = kept()
+    both = sum(a or b for a, b in zip(k["summary"], k["recall"]))
+    print(f"\nAnswers left after the real compaction, of {len(k['questions'])}: summary {sum(k['summary'])}, "
+          f"recall {sum(k['recall'])}, either {both}. A search prints {k['recall_chars']:,} characters on average.")
     return 0
 
 

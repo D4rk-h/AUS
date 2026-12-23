@@ -108,3 +108,11 @@ checks are `AUS_LIVE_BENCH=1 python -m pytest tests/test_bench_runner.py -m live
 
 A new scenario is built with `bench/build_fixture.py`, whose docstring gives the order
 that keeps the brief writer from seeing the answer.
+
+## The free replay: compacting earlier
+
+`python -m bench.replay` runs no model. It takes the context of every call of one recorded session and works out what an earlier compaction would have saved, for several sizes. The main README explains the result and its limits.
+
+![Total input tokens of the same session by compaction size: 10.0M as recorded, 5.4M at 120K, simulated](early_compaction/plots/total-input.svg)
+
+`early_compaction/` holds the data: the token counts (`session.json`), the conversation, the summary the real `/compact` wrote, the questions, and which words of the summary were taken as answering each one (`judged.json`), so that every judgement can be checked.
