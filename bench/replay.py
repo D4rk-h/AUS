@@ -178,12 +178,14 @@ def _length_plot(rows: list[dict]) -> str:
         body.append(_text(round(x(v), 1), bottom + 20, f"{v // 1000}K" if v else "0", 12, _MUTED, "middle"))
     body += [f'<line x1="{x(RECOMMENDED):.1f}" x2="{x(RECOMMENDED):.1f}" y1="{top}" y2="{bottom}" stroke="{_MUTED}" stroke-dasharray="4 4"/>',
              _text(x(RECOMMENDED) - 8, top + 12, "never compacts: saves nothing", 12, _MUTED, "end")]
-    band = [f"{x(r['size']):.1f},{y(r['saved'][0]):.1f}" for r in rows] + [f"{x(r['size']):.1f},{y(r['saved'][-1]):.1f}" for r in reversed(rows)]
-    line = " ".join(f"{x(r['size']):.1f},{y(r['saved'][1]):.1f}" for r in rows)
+    # Nothing is saved up to the window, so the line stays at zero until it.
+    path = [r for r in rows if r["size"] < RECOMMENDED] + [{"size": RECOMMENDED, "saved": [0] * len(REREAD)}] + [r for r in rows if r["size"] >= RECOMMENDED]
+    band = [f"{x(r['size']):.1f},{y(r['saved'][0]):.1f}" for r in path] + [f"{x(r['size']):.1f},{y(r['saved'][-1]):.1f}" for r in reversed(path)]
+    line = " ".join(f"{x(r['size']):.1f},{y(r['saved'][1]):.1f}" for r in path)
     body += [f'<polygon points="{" ".join(band)}" fill="{_AFTER}" fill-opacity="0.15"/>', f'<polyline points="{line}" fill="none" stroke="{_AFTER}" stroke-width="2"/>']
     body += [f'<circle cx="{x(r["size"]):.1f}" cy="{y(r["saved"][1]):.1f}" r="4.5" fill="{_AFTER}" stroke="{_BG}" stroke-width="1.5"/>' for r in rows]
     last = rows[-1]
-    body += [_text(x(last["size"]), y(last["saved"][1]) - 14, f"{last['saved'][1]:.0%}", 14, weight=600, anchor="middle"),
+    body += [_text(x(last["size"]) + 10, y(last["saved"][1]) + 6, f"{last['saved'][1]:.0%}", 18, weight=600),
              _text((left + right) / 2, bottom + 42, "context when the session ends", 12, _MUTED, "middle")]
     for i, note in enumerate(("SIMULATED from one recorded session. The line assumes 20,000 tokens read again after each compaction;",
                               "the band runs from none (top) to 40,000 (bottom).")):

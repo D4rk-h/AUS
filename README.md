@@ -1,19 +1,24 @@
-<img src="assets/icon.svg" alt="AUS logo: a banded boomerang shaped like an A" width="110">
+<div align="center">
 
-# AUS: Amazingly Useful Skill-set
+<img src="assets/icon.svg" alt="AUS logo: a banded boomerang shaped like an A" width="120">
 
-A small Claude Code plugin that spends fewer tokens in long sessions, remembers your project between them, and asks before anything destructive. It works with any language or architecture, and it has three skills, not three hundred.
+# AUS
 
-![Input tokens of 440 real sessions, simulated: 1,230M at Claude Code's default of about 400K, 541M compacting at 120K](bench/early_compaction/plots/own-sessions.svg)
+**Amazingly Useful Skill-set for Claude Code**
 
-## What you get
+Fewer tokens in long sessions. Memory between them. A guard before anything destructive.
 
-| | |
-|---|---|
-| **Fewer tokens** | Compacts long sessions earlier, and `recall` finds what was said before |
-| **Memory** | Short notes in `kb/`, so a new session starts where the last one stopped |
-| **A guard** | Asks before force-pushes, merges, mass deletes, destructive SQL and leaked keys |
-| **A workflow** | Planning, TDD, debugging and review, by [superpowers](https://github.com/obra/superpowers) |
+<a href="https://github.com/D4rk-h/AUS/releases"><img src="https://img.shields.io/github/v/release/D4rk-h/AUS?color=d99a1c" alt="Latest release"></a> <a href="https://github.com/D4rk-h/AUS/actions/workflows/tests.yml"><img src="https://github.com/D4rk-h/AUS/actions/workflows/tests.yml/badge.svg?branch=main" alt="Tests"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-1c1c1c" alt="License: AGPL-3.0"></a>
+
+[Install](#install) · [Features](#features) · [Does it work?](#does-it-work) · [Docs](#documentation)
+
+</div>
+
+## Why
+
+Claude reads the whole conversation again on every call. AUS offers to compact it earlier, and `recall` helps find what the summary left out.
+
+![Input tokens saved by session length, simulated: nothing under 120K of context, 46% at 278K](bench/early_compaction/plots/savings-by-length.svg)
 
 ## Install
 
@@ -31,7 +36,20 @@ Then run `/aus-bootstrap` in your project. It asks before every change.
 | `/aus-sync` | Saves the progress now |
 | `/aus-eval` | Prints the measurements |
 
+## Features
+
+| Feature | What it does |
+|---|---|
+| **Fewer tokens** | Compacts long sessions earlier, and `recall` finds what was said before |
+| **Memory** | Short notes in `kb/`, so a new session starts where the last one stopped |
+| **A guard** | Asks before force-pushes, merges, mass deletes, destructive SQL and leaked keys |
+| **A workflow** | Planning, TDD, debugging and review, by [superpowers](https://github.com/obra/superpowers) |
+
+Three skills, not three hundred. Any language, any architecture.
+
 ## Does it work?
+
+![Input tokens of 440 real sessions, simulated: 1,230M at Claude Code's default of about 400K, 541M compacting at 120K](bench/early_compaction/plots/own-sessions.svg)
 
 - **Tokens:** 56% fewer input tokens than Claude Code's default, and 28% less input cost, over 440 real sessions of one person. Simulated. 366 of them were short and save nothing. The saving comes from a Claude Code setting that AUS offers to turn on.
 - **Memory:** after a real `/compact`, 31 of 35 answers were still there, and 34 with `recall`. In the only live benchmark, on two tiny projects, AUS did not save tokens.
