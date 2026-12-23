@@ -376,6 +376,9 @@ def test_the_short_readme_keeps_the_limits_next_to_the_claims():
     assert f"{sum(r['sessions'] for r in own['rows'])} real sessions of one person. Simulated. {own['rows'][0]['sessions']} of them were short and save nothing" in t
     assert "comes from a Claude Code setting" in t
     assert f"{sum(k['summary'])} of {len(k['summary'])} answers were still there, and {both} with `recall`" in t
+    contexts, c = replay.load()
+    assert f"{both} of {len(k['summary'])} answers could still be found, in a context {contexts[-1] / c.after:.0f} times smaller" in t
+    assert "One session, judged by the AI agent that builds AUS." in t
     assert "In the only live benchmark, on two tiny projects, AUS did not save tokens" in t
     assert "misses about one dangerous command in three" in t and "not a sandbox" in t
 
