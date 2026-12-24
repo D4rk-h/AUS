@@ -369,16 +369,13 @@ def test_the_short_readme_keeps_the_limits_next_to_the_claims():
     from bench import replay
     t = re.sub(r"\s+", " ", README_PATH.read_text(encoding="utf-8"))
     own = json.loads((replay.HERE / "own_sessions.json").read_text(encoding="utf-8"))
-    k = replay.kept()
-    both = sum(a or b for a, b in zip(k["summary"], k["recall"]))
+    k = json.loads((replay.HERE / "own_kept.json").read_text(encoding="utf-8"))
     # Against the default, never against the author's old 1M setting, which flatters AUS.
     assert f"{own['saved_tokens'][1]:.0%} fewer input tokens than Claude Code's default, and {own['saved_input_cost'][1]:.0%} less input cost" in t
     assert f"{sum(r['sessions'] for r in own['rows'])} real sessions of one person. Simulated. {own['rows'][0]['sessions']} of them were short and save nothing" in t
     assert "comes from a Claude Code setting" in t
-    assert f"{sum(k['summary'])} of {len(k['summary'])} answers were still there, and {both} with `recall`" in t
-    contexts, c = replay.load()
-    assert f"{both} of {len(k['summary'])} answers could still be found, in a context {contexts[-1] / c.after:.0f} times smaller" in t
-    assert "One session, judged by the AI agent that builds AUS." in t
+    assert f"after {k['measured']} real compactions, {k['summary']['mean']:.0%} of the facts used again were in the summary, and {k['either']['mean']:.0%} with `recall` ({k['either_by_luck']['mean']:.0%} with a random search)" in t
+    assert "It was improved on those same sessions, so expect less." in t
     assert "In the only live benchmark, on two tiny projects, AUS did not save tokens" in t
     assert "misses about one dangerous command in three" in t and "not a sandbox" in t
 

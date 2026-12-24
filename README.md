@@ -18,11 +18,11 @@ Fewer tokens in long sessions. Memory between them. A guard before anything dest
 
 Claude reads the whole conversation again on every call. AUS offers to compact it earlier, and `recall` helps find what the summary left out.
 
-![Input tokens saved by session length, simulated: nothing under 120K of context, 46% at 278K](bench/early_compaction/plots/savings-by-length.svg)
+![Tokens saved per session, simulated: nothing under 120K, 41% in the middle case above](bench/early_compaction/plots/saved-by-session.svg)
 
-And little is lost: 34 of 35 answers could still be found, in a context 16 times smaller.
+After compacting, `recall` finds most of what the summary dropped:
 
-![Answers still available after a real compaction, of 35: 31 in the summary, 34 with recall](bench/early_compaction/plots/what-is-kept.svg)
+![Facts found after compacting: summary 64%, with recall 88%, random search 71%](bench/early_compaction/plots/kept-all-sessions.svg)
 
 ## Install
 
@@ -53,8 +53,8 @@ Three skills, for any language or architecture.
 
 ## Does it work?
 
-- **Tokens:** 56% fewer input tokens than Claude Code's default, and 28% less input cost, over 440 real sessions of one person. Simulated. 366 of them were short and save nothing. The saving comes from a Claude Code setting that AUS offers to turn on.
-- **Memory:** after a real `/compact`, 31 of 35 answers were still there, and 34 with `recall`. One session, judged by the AI agent that builds AUS. In the only live benchmark, on two tiny projects, AUS did not save tokens.
+- **Tokens:** 56% fewer input tokens than Claude Code's default, and 28% less input cost, over 441 real sessions of one person. Simulated. 367 of them were short and save nothing. The saving comes from a Claude Code setting that AUS offers to turn on.
+- **Memory:** after 21 real compactions, 64% of the facts used again were in the summary, and 88% with `recall` (71% with a random search). It was improved on those same sessions, so expect less. In the only live benchmark, on two tiny projects, AUS did not save tokens.
 - **Guard:** it misses about one dangerous command in three. It is a safety net, not a sandbox.
 
 See your own sessions, free and locally, from a copy of the repository:

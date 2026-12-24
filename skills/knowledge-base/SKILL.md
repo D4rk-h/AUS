@@ -36,7 +36,7 @@ If you lack information, climb this escalation ladder and **stop as soon as you 
 2. `graphify query`
 3. the specific note
 4. a specific section of `checkpoint.md`
-5. `bash "${CLAUDE_PLUGIN_ROOT}/scripts/recall" --session ${CLAUDE_SESSION_ID} "<what you need>"`: prints only the matching passages of what was said before a compaction (`--project` instead of `--session <id>`: of earlier sessions here)
+5. `bash "${CLAUDE_PLUGIN_ROOT}/scripts/recall" --session ${CLAUDE_SESSION_ID} "<what you need>"`: prints only the matching passages of what was said, and of files and commands used, before a compaction (`--project` instead of `--session <id>`: of earlier sessions here)
 6. **one** precise question to the user. Never the chat.
 
 There are exactly **two exceptions**, both one-shot:

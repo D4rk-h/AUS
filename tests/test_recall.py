@@ -53,17 +53,34 @@ def _write(root, cwd_slug, session, *lines):
     (d / f"{session}.jsonl").write_text("".join(lines), encoding="utf-8")
 
 
-def test_only_what_people_wrote_is_searched(tmp_path):
+def test_what_was_said_and_run_is_searched_and_nothing_else(tmp_path):
     f = tmp_path / "t.jsonl"
     f.write_text(
         _line("user", "The walrus deadline is on Friday the 3rd")
         + _line("user", "walrus summary that a compaction wrote, long enough", isCompactSummary=True)
         + _line("user", "walrus said by a subagent, long enough to count", isSidechain=True)
         + _line("user", [{"type": "tool_result", "content": "walrus in the output of a tool"}])
-        + _line("assistant", [{"type": "tool_use", "name": "Bash", "input": {"command": "echo walrus"}}])
+        + _line("assistant", [{"type": "tool_use", "name": "Bash", "input": {"command": "python walrus.py --count", "content": "walrus file contents"}}])
         + _line("user", "<system-reminder>walrus reminder, long enough to count</system-reminder>")
         + "not json\n", encoding="utf-8")
-    assert [t for _, t in recall.passages(f)] == ["The walrus deadline is on Friday the 3rd"]
+    assert recall.passages(f) == [("User", "The walrus deadline is on Friday the 3rd"), ("Claude, Bash", "python walrus.py --count")]
+
+
+def test_a_command_is_masked_before_it_is_cut():
+    """Cut first, a secret that crosses the limit loses its shape and is printed in part."""
+    key = "ghp_" + "a1B2c3D4e5F6g7H8i9J0" * 2
+    for pad in range(recall.CALL - 60, recall.CALL + 5):
+        done = recall.call({"type": "tool_use", "input": {"command": "x" * pad + " " + key}})
+        assert "ghp_" not in done and "a1B2" not in done and len(done) <= recall.CALL
+    done = recall.call({"type": "tool_use", "input": {"command": "curl -u admin:hunter2secret https://bob:p4ss@example.org/x"}})
+    assert "hunter2secret" not in done and "p4ss" not in done and "example.org" in done
+
+
+def test_a_file_that_was_only_opened_can_be_found_again(tmp_path):
+    f = tmp_path / "t.jsonl"
+    f.write_text(_line("assistant", [{"type": "tool_use", "name": "Read", "input": {"file_path": "/work/app/billing/invoice_totals.py"}}])
+                 + _line("user", "Something else that is long enough to count as a passage"), encoding="utf-8")
+    assert "invoice_totals.py" in recall.render(recall.search(recall.passages(f), "where are the invoice totals computed"))
 
 
 def test_a_secret_that_was_typed_is_not_printed_again():

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 284" width="760" height="284" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<title id="t">What can still be found after compacting</title>
+<desc id="d">Summary alone: 64%; Summary + recall: 88%; Summary + random search: 71%.</desc>
+<rect width="760" height="284" rx="6" fill="#ffffff"/>
+<text x="24" y="34" font-size="18" fill="#191919" text-anchor="start" font-weight="600">What can still be found after compacting</text>
+<text x="24" y="56" font-size="13" fill="#666666" text-anchor="start" font-weight="400">Facts used again after 21 real compactions: how many could still be found.</text>
+<text x="196" y="102" font-size="13" fill="#191919" text-anchor="end" font-weight="600">Summary alone</text>
+<rect x="210" y="82" width="440" height="30" rx="4" fill="#ececec"/>
+<rect x="210" y="82" width="280.7" height="30" rx="4" fill="#257de0"/>
+<line x1="457.3" x2="525.0" y1="97" y2="97" stroke="#191919" stroke-width="2"/>
+<text x="736" y="102" font-size="16" fill="#191919" text-anchor="end" font-weight="600">64%</text>
+<text x="196" y="152" font-size="13" fill="#191919" text-anchor="end" font-weight="600">Summary + recall</text>
+<rect x="210" y="132" width="440" height="30" rx="4" fill="#ececec"/>
+<rect x="210" y="132" width="385.9" height="30" rx="4" fill="#257de0"/>
+<line x1="567.7" x2="621.4" y1="147" y2="147" stroke="#191919" stroke-width="2"/>
+<text x="736" y="152" font-size="16" fill="#191919" text-anchor="end" font-weight="600">88%</text>
+<text x="196" y="202" font-size="13" fill="#191919" text-anchor="end" font-weight="600">Summary + random search</text>
+<rect x="210" y="182" width="440" height="30" rx="4" fill="#ececec"/>
+<rect x="210" y="182" width="312.4" height="30" rx="4" fill="#8a8f98"/>
+<line x1="493.8" x2="553.2" y1="197" y2="197" stroke="#191919" stroke-width="2"/>
+<text x="736" y="202" font-size="16" fill="#191919" text-anchor="end" font-weight="600">71%</text>
+<text x="24" y="252" font-size="12" fill="#666666" text-anchor="start" font-weight="400">MEASURED on one person's sessions, by a fixed rule. A fact is a file, identifier, link or number. The black line is the 95% interval.</text>
+<text x="24" y="270" font-size="12" fill="#666666" text-anchor="start" font-weight="400">It shows whether a fact can be found, not whether Claude would look for it. recall was improved on these same sessions.</text>
+</svg>

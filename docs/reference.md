@@ -11,7 +11,7 @@ Part of [AUS](../README.md).
 - A SessionStart hook that injects `kb/00-brief.md`.
 - A PreToolUse hook that denies the first raw file read of a session and points to `graphify query` instead.
 - A PreToolUse hook that is the guard.
-- `scripts/recall`: searches what was said before a compaction, or in earlier sessions of the project, and prints only the passages that match.
+- `scripts/recall`: searches what was said, and which files and commands Claude used, before a compaction or in earlier sessions of the project, and prints only the passages that match.
 - `eval/`: three measurements: always-on size, guard accuracy over a fixed corpus, and cold-start size.
 - `bench/`: the live benchmark, with its fixtures, transcripts and first result. It costs money to run and is not part of the test suite.
 

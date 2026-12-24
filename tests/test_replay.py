@@ -44,7 +44,7 @@ def test_the_committed_plots_are_what_the_data_draws():
     assert {p.name for p in plots.iterdir()} == set(drawn)
     for name, svg in drawn.items():
         assert (plots / name).read_bytes().decode("utf-8") == svg, name
-        assert "SIMULATED" in svg or "MEASURED on one session" in svg
+        assert "SIMULATED" in svg or "MEASURED on one" in svg
         assert f"early_compaction/plots/{name}" in RESULTS + BENCH
 
 
@@ -93,15 +93,18 @@ def test_the_results_page_states_what_was_kept():
 def test_the_results_page_states_the_totals_of_the_real_sessions():
     t = json.loads((replay.HERE / "own_sessions.json").read_text(encoding="utf-8"))
     rows, n = t["rows"], sum(r["sessions"] for r in t["rows"])
-    assert set(t) == {"about", "rows", "saved_tokens", "saved_input_cost", "largest_5_share", "saved_tokens_without_largest_5"}
+    assert set(t) == {"about", "rows", "each", "saved_tokens", "saved_input_cost", "largest_5_share", "saved_tokens_without_largest_5"}
     assert set(rows[0]) == {"name", "sessions", "recorded", "default", "aus"}, "totals only"
+    assert len(t["each"]) == n and t["each"] == sorted(t["each"]), "one pair per session, in an order that says nothing"
+    long = [s for size, s in t["each"] if size >= replay.RECOMMENDED]
+    assert f"Of the {len(long)} longer ones, the middle one saves {replay.median(long):.0%}, and {sum(s < 0 for s in long)} would have used slightly more" in RESULTS
     recorded, default, aus = (sum(r[k] for r in rows) for k in ("recorded", "default", "aus"))
     assert round(1 - aus / default, 4) == t["saved_tokens"][1]
     pct = lambda v: f"({min(v):.0%} to {max(v):.0%})"
     assert f"Over {n} real sessions" in RESULTS
     assert f"{t['saved_tokens'][1]:.0%} fewer input tokens {pct(t['saved_tokens'])} than Claude Code's default" in RESULTS
     assert f"{t['saved_input_cost'][1]:.0%} less input cost {pct(t['saved_input_cost'])}" in RESULTS
-    assert f"{rows[0]['sessions']} of the {n} never reached 120,000" in RESULTS and f"the {n - rows[0]['sessions']} longer ones" in RESULTS
+    assert f"{rows[0]['sessions']} of the {n} never reached 120,000" in RESULTS
     assert f"The 5 largest hold {t['largest_5_share']:.0%} of the recorded tokens. Without them the saving is {t['saved_tokens_without_largest_5'][1]:.0%}" in RESULTS
     assert f"Against that the saving is {1 - aus / recorded:.0%}" in RESULTS
 
@@ -124,3 +127,14 @@ def test_own_sessions_are_grouped_by_the_largest_context_they_reached():
     assert rows[3]["recorded"] > rows[3]["default"] > rows[3]["aus"], "the default gets the credit for what it saves itself"
     svg = replay._mine_plot(t)
     assert "3 real sessions" in svg and "SIMULATED" in svg
+
+
+def test_the_results_page_states_what_real_compactions_kept():
+    t = json.loads((replay.HERE / "own_kept.json").read_text(encoding="utf-8"))
+    pct = lambda v: "{:.0%} to {:.0%}".format(*v["ci95"])
+    old = t["before_the_fix"]
+    assert f"{t['measured']} real compactions" in RESULTS and f"({t['compactions']} were found)" in RESULTS
+    assert f"the summary still had {t['summary']['mean']:.0%} (95% interval of the mean: {pct(t['summary'])})" in RESULTS
+    assert f"With `recall`, {t['either']['mean']:.0%} could be found ({pct(t['either'])})" in RESULTS
+    assert f"an unrelated question reaches {t['either_by_luck']['mean']:.0%}" in RESULTS
+    assert f"{old['either']['mean']:.0%}, against {old['either_by_luck']['mean']:.0%} for a random search" in RESULTS

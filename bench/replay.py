@@ -22,6 +22,7 @@ import os
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from statistics import median
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "hooks"))
 from aus_hooks import recall  # noqa: E402
@@ -240,7 +241,9 @@ def totals(sessions: list[list[int]], c: Compaction) -> dict:
         both = lambda w, r: sum(getattr(replay(s, w, r, c), what) for s in group)
         return [round(1 - both(RECOMMENDED, r) / both(DEFAULT, r), 4) for r in REREAD]
     big = sorted(sessions, key=sum, reverse=True)
-    return {"rows": rows, "saved_tokens": saved(sessions, "tokens"), "saved_input_cost": saved(sessions, "cost"),
+    # One [largest context, share saved] per session, rounded, in order of size: nothing says which or when.
+    each = sorted([round(max(s), -3), round(1 - replay(s, RECOMMENDED, REREAD[1], c).tokens / replay(s, DEFAULT, REREAD[1], c).tokens, 2)] for s in sessions)
+    return {"rows": rows, "each": each, "saved_tokens": saved(sessions, "tokens"), "saved_input_cost": saved(sessions, "cost"),
             "largest_5_share": round(sum(map(sum, big[:5])) / sum(map(sum, big)), 4),
             "saved_tokens_without_largest_5": saved(big[5:], "tokens") if big[5:] else None}
 
@@ -270,11 +273,48 @@ def _mine_plot(t: dict) -> str:
     return _svg("Compacting at 120K against the default", "; ".join(f"{r['name']}: {r['default']:,} to {r['aus']:,}" for r in rows) + ".", y + 50, body)
 
 
+def _each_plot(each: list[list[float]]) -> str:
+    left, right, top, bottom = 80, 700, 96, 340
+    x, y = lambda v: left + (right - left) * min(v, 1e6) / 1e6, lambda s: bottom - (bottom - top) * (s + 0.1) / 0.9
+    long = [s for size, s in each if size >= RECOMMENDED]
+    body = [_text(24, 56, f"Input tokens saved against Claude Code's default. One dot per session, {len(each)} real sessions.", fill=_MUTED)]
+    for s in (0, 0.2, 0.4, 0.6, 0.8):
+        body += [f'<line x1="{left}" x2="{right}" y1="{y(s):.1f}" y2="{y(s):.1f}" stroke="{_GRID}"/>', _text(left - 10, y(s) + 4, f"{s:.0%}", 12, _MUTED, "end")]
+    for v in range(0, 1_000_001, 200_000):
+        body.append(_text(round(x(v), 1), bottom + 20, f"{v // 1000}K" if v else "0", 12, _MUTED, "middle"))
+    body += [f'<line x1="{x(RECOMMENDED):.1f}" x2="{x(RECOMMENDED):.1f}" y1="{top - 14}" y2="{bottom}" stroke="{_MUTED}" stroke-dasharray="4 4"/>', _text(x(RECOMMENDED) + 8, top - 6, "compacts from here", 12, _MUTED)]
+    body += [f'<circle cx="{x(size):.1f}" cy="{y(s):.1f}" r="4" fill="{_AFTER}" fill-opacity="0.55"/>' for size, s in each]
+    body.append(_text((left + right) / 2, bottom + 42, "largest context the session reached", 12, _MUTED, "middle"))
+    for i, note in enumerate((f"SIMULATED from recorded token counts of one person. {len(each) - len(long)} sessions under 120K save nothing.",
+                              f"The other {len(long)} save {median(long):.0%} in the middle case; {sum(s < 0 for s in long)} would have used slightly more.")):
+        body.append(_text(24, bottom + 72 + 18 * i, note, 12, _MUTED))
+    return _svg("The longer the session, the more it saves", f"{len(each)} sessions; the {len(long)} over 120K save {median(long):.0%} in the middle case.", bottom + 106, body)
+
+
+def _all_kept_plot(t: dict) -> str:
+    left, wide = 210, 440
+    x = lambda v: left + wide * v
+    rows = (("Summary alone", t["summary"], _AFTER), ("Summary + recall", t["either"], _AFTER), ("Summary + random search", t["either_by_luck"], "#8a8f98"))
+    body = [_text(24, 56, f"Facts used again after {t['measured']} real compactions: how many could still be found.", fill=_MUTED)]
+    for i, (name, v, color) in enumerate(rows):
+        y, (low, high) = 82 + 50 * i, v["ci95"]
+        body += [_text(left - 14, y + 20, name, anchor="end", weight=600), f'<rect x="{left}" y="{y}" width="{wide}" height="30" rx="4" fill="{_EMPTY}"/>',
+                 f'<rect x="{left}" y="{y}" width="{wide * v["mean"]:.1f}" height="30" rx="4" fill="{color}"/>',
+                 f'<line x1="{x(low):.1f}" x2="{x(high):.1f}" y1="{y + 15}" y2="{y + 15}" stroke="{_INK}" stroke-width="2"/>', _text(_W - 24, y + 20, f"{v['mean']:.0%}", 16, weight=600, anchor="end")]
+    y = 82 + 50 * len(rows) + 20
+    for i, note in enumerate(("MEASURED on one person's sessions, by a fixed rule. A fact is a file, identifier, link or number. The black line is the 95% interval.",
+                              "It shows whether a fact can be found, not whether Claude would look for it. recall was improved on these same sessions.")):
+        body.append(_text(24, y + 18 * i, note, 12, _MUTED))
+    return _svg("What can still be found after compacting", "; ".join(f"{n}: {v['mean']:.0%}" for n, v, _ in rows) + ".", y + 32, body)
+
+
 def draw() -> dict[str, str]:
     contexts, c = load()
     ends = json.loads((HERE / "session.json").read_text(encoding="utf-8"))["turn_ends"]
     own = json.loads((HERE / "own_sessions.json").read_text(encoding="utf-8"))
-    return {"own-sessions.svg": _mine_plot(own), "savings-by-length.svg": _length_plot(by_length(contexts, ends, c)), "what-is-kept.svg": _kept_plot(kept(), contexts, c),
+    return {"own-sessions.svg": _mine_plot(own), "saved-by-session.svg": _each_plot(own["each"]),
+            "kept-all-sessions.svg": _all_kept_plot(json.loads((HERE / "own_kept.json").read_text(encoding="utf-8"))),
+            "savings-by-length.svg": _length_plot(by_length(contexts, ends, c)), "what-is-kept.svg": _kept_plot(kept(), contexts, c),
             "context-per-call.svg": _context_plot(contexts, c), "total-input.svg": _total_plot(table([contexts], c))}
 
 

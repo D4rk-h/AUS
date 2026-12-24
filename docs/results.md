@@ -10,26 +10,34 @@ Every call processes the whole context again. In a recorded nine-turn session th
 
 ![Context processed at each call of one session: as recorded it climbs to 278K; compacting at 120K, simulated, it stays under 130K](../bench/early_compaction/plots/context-per-call.svg)
 
-![Input tokens of 440 real sessions, simulated: 1,230M at Claude Code's default of about 400K, 541M compacting at 120K](../bench/early_compaction/plots/own-sessions.svg)
+![Input tokens of 441 real sessions, simulated: 1,243M at Claude Code's default of about 400K, 546M compacting at 120K](../bench/early_compaction/plots/own-sessions.svg)
 
-- **Over 440 real sessions of the author, compacting at 120,000 takes 56% fewer input tokens (52% to 60%) than Claude Code's default, and 28% less input cost (22% to 34%).** Both sides are simulated from the recorded token counts, with the same assumptions.
-- **Most sessions save nothing.** 366 of the 440 never reached 120,000, so the typical session does not change. The saving is in the 74 longer ones.
+- **Over 441 real sessions of the author, compacting at 120,000 takes 56% fewer input tokens (52% to 60%) than Claude Code's default, and 28% less input cost (22% to 34%).** Both sides are simulated from the recorded token counts, with the same assumptions.
+- **Most sessions save nothing.** 367 of the 441 never reached 120,000, so the typical session does not change. Of the 74 longer ones, the middle one saves 41%, and 2 would have used slightly more.
 - **A few sessions weigh a lot.** The 5 largest hold 47% of the recorded tokens. Without them the saving is 53%.
 - **Why the default and not what was recorded.** Most of these models had been set to compact only at 1M. Against that the saving is 75%, but few people use that setting, so it is not the figure to expect. The default taken here is about 400,000, for models with a 1M window; one with a smaller window compacts earlier anyway and saves less.
 - **This is one person's use**, so it is not representative of everybody. Only the totals are published, so others cannot check them, but anyone can run the same command. To add yours, run `python -m bench.replay --mine totals.json`, look at the file (counts and percentages only) and paste it in [an issue](https://github.com/D4rk-h/AUS/issues).
+
+![Input tokens saved in each of 441 real sessions, simulated: nothing under 120K of context, 41% in the middle case above it](../bench/early_compaction/plots/saved-by-session.svg)
+
+![Facts that could still be found after 21 real compactions: 64% in the summary, 88% with recall, 71% with a random search](../bench/early_compaction/plots/kept-all-sessions.svg)
+
+- **What is lost was measured on 21 real compactions**, all the ones in the author's sessions with enough to measure (31 were found). A fact is a file name, identifier, link or number used at least twice before the compaction. Of those used again afterwards, the summary still had 64% (95% interval of the mean: 56% to 72%). With `recall`, 88% could be found (81% to 94%). The same search with an unrelated question reaches 71%, so that much is luck.
+- **`recall` was no better than luck until this was measured.** It searched only written text, and most of the work is in files and commands: 67%, against 66% for a random search. It now searches those too, with secrets masked. The improvement was tried and measured on the same sessions, and commands that repeat may flatter it, so 88% needs checking on new sessions.
+- **How it was measured.** The rule is in `bench/kept.py`, and was committed before any percentage was seen. It was widened once before that, from written text to tool calls, because there was too little text to measure. Nobody judges anything by hand. A fact that cannot be found is not always a loss, since Claude can often read the file again. Of all the facts, used again or not, the summary had about half.
 
 ![Input tokens saved by session length, simulated: nothing under 120K of context, 46% at 278K](../bench/early_compaction/plots/savings-by-length.svg)
 
 ![Answers still available after a real compaction, of 35: 31 in the summary, 34 with recall](../bench/early_compaction/plots/what-is-kept.svg)
 
-- **What is lost was measured, on one session with a real `/compact`.** Of 35 questions about the conversation, the summary still answers 31, `recall` finds 32, and one or the other 34. Everything about the next step was in the summary, so Claude Code's own compaction does most of this work and `recall` covers part of the rest. The Claude agent that works on AUS wrote the questions, 24 of them before seeing any result, and judged the summary. The files are in [`bench/early_compaction`](../bench/early_compaction).
+- **The same question on one session, with 35 questions.** This was the first measure, and it was too flattering: that session was mostly conversation, and real ones are mostly tool calls. Of 35 questions about the conversation, the summary still answers 31, `recall` finds 32, and one or the other 34. Everything about the next step was in the summary, so Claude Code's own compaction does most of this work and `recall` covers part of the rest. The Claude agent that works on AUS wrote the questions, 24 of them before seeing any result, and judged the summary. The files are in [`bench/early_compaction`](../bench/early_compaction).
 
 - **The saving is a simulation over recorded token counts, not a live test.** It assumes the same calls after compacting, and 20,000 tokens read again each time (0 to 40,000 in the range shown). On this session, compacting at 120,000 takes 46% fewer input tokens (40% to 53%). It does not show whether the work would have been as good.
 - **Tokens are not price.** Cached tokens cost a tenth of the normal rate, so the same change is 23% in input cost (8% to 32%). Claude's own output is not counted: it costs the same either way, so the whole bill falls by less.
 - **The saving comes from Claude Code's setting**, which works without AUS. What AUS adds is offering it and making it safer. Short sessions save nothing.
 - **`recall` matches words, not meaning**, so a question in other words, or in another language, can miss. And finding an answer is not the same as Claude thinking of looking for it, which has not been tested.
 
-Both are free to repeat, from the repository root: `python -m bench.replay`, and `python -m bench.replay --mine my-sessions.svg` for the same sums, and a plot, over your own sessions. The second reads only the token counters in your transcripts, sends nothing, and saves only that file. [`bench/README.md`](../bench/README.md) also compares other compaction sizes.
+All are free to repeat, from the repository root: `python -m bench.kept` for what survives your own compactions, `python -m bench.replay`, and `python -m bench.replay --mine my-sessions.svg` for the same sums, and a plot, over your own sessions. The second reads only the token counters in your transcripts, sends nothing, and saves only that file. [`bench/README.md`](../bench/README.md) also compares other compaction sizes.
 
 ## What has and has not been verified
 
