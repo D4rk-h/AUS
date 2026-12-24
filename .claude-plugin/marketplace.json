@@ -9,7 +9,7 @@
       "name": "aus",
       "description": "Amazingly Useful Skill-set: context economy and a stop-and-ask guard for software work.",
       "source": "./",
-      "version": "0.2.0"
+      "version": "0.2.1"
     },
     {
       "name": "superpowers",
